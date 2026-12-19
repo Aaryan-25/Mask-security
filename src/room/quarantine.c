@@ -49,9 +49,48 @@ static int share_folders(const char *folders)
     return 0;
 }
 
+/* The kernel's command line: the save is the root disk, shared over 9p.
+   On Guix, also which system to start (gnu.system=) and its boot script (gnu.load=). */
+static void make_append(char *append, const char *sys)
+{
+    int n = snprintf(append, LINE, "%s",
+                     "root=root rootfstype=9p rootflags=trans=virtio,version=9p2000.L,msize=262144 rw");
+    if (sys[0])
+        snprintf(append + n, LINE - n, " gnu.system=%s gnu.load=%s/boot", sys, sys);
+}
+
+/* Find one file inside the save. With -n, a pretend save has none, so show the path as written. */
+static int find(const char *root, const char *path, char *out, char *guest)
+{
+    if (inside(root, path, guest) != 0) {
+        if (!dry_run)
+            return fail("the save has nothing at /%s (see mask.conf)", path);
+        snprintf(guest, PATH, "/%s", path);
+    }
+    snprintf(out, PATH, "%s%s", root, guest);
+    return 0;
+}
+
+/* The save's own kernel and initrd, and the command line to boot them. */
+static int boot_files(const char *root, char *kernel, char *initrd, char *append)
+{
+    char guest[PATH], sys[PATH] = "", host[PATH];
+
+    if (find(root, S.kernel, kernel, guest))
+        return 1;
+    initrd[0] = '\0';
+    if (S.initrd[0] && find(root, S.initrd, initrd, guest))
+        return 1;
+    if (S.system[0] && find(root, S.system, host, sys))
+        return 1;
+    make_append(append, sys);
+    return 0;
+}
+
 int room_run(const char *name, const struct save_conf *c, int keep)
 {
     char save[PATH], root[PATH], kernel[PATH], initrd[PATH], opt[PATH], copy[LINE];
+    char append[LINE];
     int result = 0;
 
     save_path(save, name);
@@ -67,8 +106,14 @@ int room_run(const char *name, const struct save_conf *c, int keep)
         if (run("btrfs", "subvolume", "snapshot", save, root, NULL))
             return fail("could not make the room's copy");
     }
-    if (!safe_path(root))
-        return fail("the path %s has a comma; QEMU can't use it", root);
+    if (!safe_path(root)) {
+        result = fail("the path %s has a comma; QEMU can't use it", root);
+        goto cleanup;
+    }
+    if (boot_files(root, kernel, initrd, append)) {
+        result = 1;
+        goto cleanup;
+    }
 
     /* 2. QEMU, booting the save's own kernel with the save as its disk. */
     count = 0;
@@ -83,14 +128,11 @@ int room_run(const char *name, const struct save_conf *c, int keep)
     } else {
         warn("no KVM here: the room will be slow");
     }
-    snprintf(kernel, sizeof kernel, "%s/%s", root, S.kernel);
-    snprintf(initrd, sizeof initrd, "%s/%s", root, S.initrd);
     add("-kernel", NULL);     add("%s", kernel);
-    if (exists(initrd) || dry_run) {
+    if (initrd[0]) {
         add("-initrd", NULL); add("%s", initrd);
     }
-    add("-append", NULL);
-    add("%s", "root=root rootfstype=9p rootflags=trans=virtio,version=9p2000.L,msize=262144 rw");
+    add("-append", NULL);     add("%s", append);
     snprintf(opt, sizeof opt, "local,path=%s,mount_tag=root,security_model=passthrough", root);
     add("-virtfs", NULL);     add("%s", opt);
 
@@ -106,9 +148,7 @@ int room_run(const char *name, const struct save_conf *c, int keep)
 
     say("room '%s': network %s, usb off, folders %s%s", name, c->network, c->folders,
         keep ? "" : " (a copy, deleted when closed)");
-    if (!dry_run && !exists(kernel))
-        result = fail("the save has no kernel at %s (set 'kernel' in mask.conf)", S.kernel);
-    else if (run_argv(args))
+    if (run_argv(args))
         warn("the room ended with an error");
 
 cleanup:

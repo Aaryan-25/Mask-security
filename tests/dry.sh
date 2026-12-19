@@ -40,6 +40,18 @@ expect "-nic none"                               ./mask -n load homework
 expect "mount_tag=share0"                        ./mask -n room homework
 expect "its copy is deleted"                     ./mask -n room homework
 expect "user,model=virtio-net-pci"               sh -c "printf 'network = on\n' > '$T/saves/mainframe.conf'; ./mask -n room mainframe --keep"
+# A pretend Guix save: its kernel sits behind links into the save's own /gnu/store.
+G="$T/saves/guixsave"
+mkdir -p "$G/var/guix/profiles" "$G/gnu/store/abc-system" "$G/gnu/store/xyz-linux/" "$G/gnu/store/def-initrd"
+touch "$G/gnu/store/xyz-linux/bzImage" "$G/gnu/store/def-initrd/initrd.cpio.gz"
+ln -s system-3-link "$G/var/guix/profiles/system"                  # relative, like Guix does
+ln -s /gnu/store/abc-system "$G/var/guix/profiles/system-3-link"   # absolute: must stay inside the save
+ln -s /gnu/store/xyz-linux "$G/gnu/store/abc-system/kernel"
+ln -s /gnu/store/def-initrd/initrd.cpio.gz "$G/gnu/store/abc-system/initrd"
+expect "-kernel $G/gnu/store/xyz-linux/bzImage"            ./mask -n room guixsave --keep
+expect "-initrd $G/gnu/store/def-initrd/initrd.cpio.gz"    ./mask -n room guixsave --keep
+expect "gnu.system=/gnu/store/abc-system gnu.load=/gnu/store/abc-system/boot" ./mask -n room guixsave --keep
+expect "nothing at /var/guix/profiles/system"              ./mask room homework --keep
 expect "no command called"                       ./mask -n fly
 
 echo "$passed passed, $failed failed"

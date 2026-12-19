@@ -42,27 +42,46 @@ that save's permissions.
 Permissions are walls in a **room**: a room with `network = off` has no network card at all. A save loaded
 **directly** runs the real computer, so it controls the hardware itself; there, permissions are notes, not walls.
 
+## On Guix
+
+Mask is made for a Guix mainframe. `guix/mask-ready.scm` shows the three things your Guix config needs:
+
+1. **9p modules in the initrd**, so a room can boot a save.
+2. **Root on btrfs with no `subvol=` option**, so Mask can choose which save boots; every other disk line gets
+   `(mount-may-fail? #t)`, because a room has no real disks.
+3. **btrfs-progs and qemu** in the system's packages.
+
+Add them, run `sudo guix system reconfigure /etc/config.scm`, and only then make saves: a save keeps the
+system it was made from. (Your laptops' Wi-Fi also needs nonguix's firmware; that's separate from Mask.)
+
+How a room finds a Guix save's system: `/var/guix/profiles/system` inside the save is a link into the
+save's own `/gnu/store`. Mask follows those links **inside the save**, never on the running system, then boots
+that kernel and initrd with `gnu.system=` and `gnu.load=` pointing at the save's own system.
+
 ## Building and installing
 
 ```
-make                 # needs a C compiler; nothing else
-make test            # tries every command in -n mode; changes nothing
-sudo make install    # mask to /usr/local/bin, mask.conf to /etc (kept if you already have one)
-sudo mask setup
+guix shell gcc-toolchain make -- make        # build (on Guix)
+guix shell gcc-toolchain make -- make test   # tries every command in -n mode; changes nothing
+sudo make install                            # mask to /usr/local/bin
+sudo cp mask.conf /etc/mask.conf
+sudo mask setup                              # makes /saves and turns on space limits
 ```
-Mask needs `btrfs-progs`, and `qemu` for rooms. It runs as root, because btrfs needs it.
+Guix doesn't put `/usr/local/bin` on the PATH; add it, or call `/usr/local/bin/mask`. Mask runs as root,
+because btrfs needs it. On another Linux, `make` with any C compiler works the same; see the end of mask.conf.
 
-## Before you rely on it
+## Not tested yet on a real machine
 
-- **Your system must be on btrfs**, with `/` as a subvolume. Folders that are their own subvolumes (like a
-  separate `/home`) are not inside a save; check with `btrfs subvolume list /`.
-- **Direct loading** uses `btrfs subvolume set-default`. That only works if your boot entry and fstab don't
-  name a subvolume (`subvol=` in `rootflags` or fstab). If they do, set `direct` in mask.conf to your own script.
-- **Rooms** boot the save's own kernel, with the save as their disk over 9p. On Arch, add
-  `MODULES=(9p 9pnet 9pnet_virtio virtio_pci)` to `/etc/mkinitcpio.conf` and run `mkinitcpio -P` before
-  making the save. The save's fstab still names your real disk; in a room those lines fail, so mark them `nofail`.
+Every command has been tried in `-n` mode (`make test`), not yet on a real btrfs disk or QEMU. Check these first:
+
+- **Direct loading** uses `btrfs subvolume set-default`. Whether Guix's GRUB entry then boots the chosen
+  save is the first thing to try: make a save, `mask load` it, restart, and see which one comes up.
+  If it doesn't, set `direct` in mask.conf to your own script.
+- **Rooms** need the save made *after* the reconfigure in "On Guix" above.
+- Folders that are their own btrfs subvolumes (like a separate `/home`) are not inside a save; check with
+  `sudo btrfs subvolume list /`.
 - **USB in rooms** isn't built yet: a room never gets USB, whatever `usb` says.
-- **Rooms run QEMU as root.** QEMU is large; breaking out of it is rare and hard, but not impossible.
+- **Rooms run QEMU as root.** Breaking out of QEMU is rare and hard, but not impossible.
 
 ## In Lantern
 
@@ -86,6 +105,8 @@ src/saves/set.c         mask set
 src/saves/load.c        mask load
 src/saves/delete.c      mask delete
 src/room/quarantine.c   mask room, and loading a save as a room
+src/room/inside.c       follows links inside a save (Guix's /gnu/store)
+guix/mask-ready.scm     what your Guix config needs
 lantern/mask.conf       the SAVES tab for Lantern
 tests/dry.sh            make test
 ```

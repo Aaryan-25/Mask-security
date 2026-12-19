@@ -17,8 +17,10 @@ static void defaults(void)
     snprintf(S.from,    sizeof S.from,    "/");
     snprintf(S.keep,    sizeof S.keep,    "mainframe");
     snprintf(S.direct,  sizeof S.direct,  "btrfs subvolume set-default {path}");
-    snprintf(S.kernel,  sizeof S.kernel,  "boot/vmlinuz-linux");
-    snprintf(S.initrd,  sizeof S.initrd,  "boot/initramfs-linux.img");
+    /* Guix: a save's system, kernel and initrd sit behind its system link. */
+    snprintf(S.system,  sizeof S.system,  "var/guix/profiles/system");
+    snprintf(S.kernel,  sizeof S.kernel,  "var/guix/profiles/system/kernel/bzImage");
+    snprintf(S.initrd,  sizeof S.initrd,  "var/guix/profiles/system/initrd");
     snprintf(S.memory,  sizeof S.memory,  "2048");
     snprintf(S.display, sizeof S.display, "gtk");
 }
@@ -43,6 +45,7 @@ static void apply(const char *key, const char *value, int line)
         { "from",    S.from,    sizeof S.from    },
         { "keep",    S.keep,    sizeof S.keep    },
         { "direct",  S.direct,  sizeof S.direct  },
+        { "system",  S.system,  sizeof S.system  },
         { "kernel",  S.kernel,  sizeof S.kernel  },
         { "initrd",  S.initrd,  sizeof S.initrd  },
         { "memory",  S.memory,  sizeof S.memory  },

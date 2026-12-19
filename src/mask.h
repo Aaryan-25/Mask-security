@@ -25,6 +25,7 @@ struct settings {
     char from[PATH];     /* what a new save copies when no --from is given */
     char keep[LINE];     /* the save that's never deleted (the mainframe) */
     char direct[LINE];   /* the command that makes a save boot next       */
+    char system[PATH];   /* Guix: the save's system link, or empty        */
     char kernel[PATH];   /* a save's kernel, for rooms (inside the save)  */
     char initrd[PATH];   /* a save's initrd, for rooms                    */
     char memory[32];     /* a room's memory, in MB                        */
@@ -62,5 +63,6 @@ int cmd_load(int argc, char **argv);     /* saves/load.c      */
 int cmd_delete(int argc, char **argv);   /* saves/delete.c    */
 int cmd_room(int argc, char **argv);     /* room/quarantine.c */
 int room_run(const char *name, const struct save_conf *c, int keep);
+int inside(const char *root, const char *path, char *guest);   /* room/inside.c */
 
 #endif
