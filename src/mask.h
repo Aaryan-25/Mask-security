@@ -1,0 +1,66 @@
+/* mask.h: the names every file of Mask shares.
+   Mask keeps saves, like a game: a save is a copy of the system (a btrfs snapshot),
+   with its own space limit and its own permissions. One save runs at a time. */
+#ifndef MASK_H
+#define MASK_H
+
+#define PATH 4096
+#define LINE 1024
+
+/* ---- say.c: talking to the person ---- */
+void say(const char *fmt, ...);   /* a normal message                    */
+void warn(const char *fmt, ...);  /* something to know; work goes on     */
+int  fail(const char *fmt, ...);  /* something went wrong; returns 1     */
+int  ask(const char *fmt, ...);   /* yes or no; returns 1 for yes        */
+extern int yes_to_all;            /* -y: answer yes without asking       */
+
+/* ---- run.c: running other programs (btrfs, qemu) ---- */
+extern int dry_run;               /* -n: only show what would run        */
+int run(const char *prog, ...);   /* run(prog, arg, ..., NULL); 0 = worked */
+int run_argv(char *const argv[]);
+
+/* ---- settings.c: Mask's own settings (/etc/mask.conf) and save paths ---- */
+struct settings {
+    char saves[PATH];    /* where saves live                              */
+    char from[PATH];     /* what a new save copies when no --from is given */
+    char keep[LINE];     /* the save that's never deleted (the mainframe) */
+    char direct[LINE];   /* the command that makes a save boot next       */
+    char kernel[PATH];   /* a save's kernel, for rooms (inside the save)  */
+    char initrd[PATH];   /* a save's initrd, for rooms                    */
+    char memory[32];     /* a room's memory, in MB                        */
+    char display[32];    /* how a room's screen is shown                  */
+};
+extern struct settings S;
+int  settings_load(void);
+void save_path(char *out, const char *name);   /* /saves/NAME        */
+void conf_path(char *out, const char *name);   /* /saves/NAME.conf   */
+int  exists(const char *path);
+int  is_running(const char *path);             /* is this save the one running now? */
+int  valid_name(const char *name);
+
+/* ---- conf.c: a save's permissions (/saves/NAME.conf, kept outside the save) ---- */
+struct save_conf {
+    char made[64];       /* when it was made                       */
+    char load[16];       /* direct, or room (quarantine)           */
+    char network[8];     /* on or off                              */
+    char usb[8];         /* on or off                              */
+    char folders[PATH];  /* folders shared into a room, or none    */
+    char size[32];       /* space limit like 20G, or none          */
+};
+void conf_defaults(struct save_conf *c);
+int  conf_read(const char *name, struct save_conf *c);
+int  conf_write(const char *name, const struct save_conf *c);
+int  conf_set(struct save_conf *c, const char *key, const char *value);
+
+/* ---- the commands, one file each ---- */
+int cmd_setup(int argc, char **argv);    /* setup.c           */
+int cmd_save(int argc, char **argv);     /* saves/save.c      */
+int cmd_list(int argc, char **argv);     /* saves/list.c      */
+int cmd_info(int argc, char **argv);     /* saves/info.c      */
+int cmd_set(int argc, char **argv);      /* saves/set.c       */
+int cmd_load(int argc, char **argv);     /* saves/load.c      */
+int cmd_delete(int argc, char **argv);   /* saves/delete.c    */
+int cmd_room(int argc, char **argv);     /* room/quarantine.c */
+int room_run(const char *name, const struct save_conf *c, int keep);
+
+#endif
