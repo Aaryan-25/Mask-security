@@ -18,6 +18,10 @@ static int usage(void)
          "\n"
          "  mask where FILE                               the map: what a file is, where it came from\n"
          "  mask source FILE                              fetch the source of the program a file belongs to\n"
+         "  mask changes SAVE [OTHER]                     every file made, changed, moved or deleted since SAVE\n"
+         "\n"
+         "  mask task [show]                              show Claude's task, and run it if you say y\n"
+         "  mask report [FILE] | setup                    send a report to your reports repo (setup: the token)\n"
          "\n"
          "  -n   only show what would run      -y   answer yes to every question\n"
          "\n"
@@ -32,7 +36,8 @@ int main(int argc, char **argv)
         { "setup",  cmd_setup  }, { "save",   cmd_save   }, { "list", cmd_list },
         { "info",   cmd_info   }, { "set",    cmd_set    }, { "load", cmd_load },
         { "delete", cmd_delete }, { "room",   cmd_room   }, { "where", cmd_where },
-        { "source", cmd_source },
+        { "source", cmd_source }, { "changes", cmd_changes }, { "task", cmd_task },
+        { "report", cmd_report },
     };
 
     /* -n and -y can come before the command. */

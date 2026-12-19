@@ -76,6 +76,28 @@ chmod +x "$T/bin/guix"
 expect "$T/.cache/mask/source/grep-3.11"                   env PATH="$T/bin:$PATH" HOME="$T" ./mask source "$G/usr/bin/grep"
 expect "grep.c"                                            ls "$T/.cache/mask/source/grep-3.11/grep-3.11"
 expect "isn't from a Guix program"                         ./mask source "$T/notes.txt"
+# mask task and mask report, against a pretend GitHub on this computer.
+mkdir -p "$T/repo/task"
+printf 'secret-token\n' > "$T/token"
+python3 tests/fake-github.py "$T/repo" "$T/port" secret-token &
+FAKE=$!
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -s "$T/port" ] && break; sleep 0.3; done
+printf 'github = http://127.0.0.1:%s\nreports = me/golem-reports\n' "$(cat "$T/port")" >> "$T/mask.conf"
+export MASK_TOKEN="$T/token"
+printf 'echo hello from the task\n' > "$T/repo/task/next.sh"
+expect "echo hello from the task"                          ./mask task show
+expect "Not run."                                          sh -c "printf 'n\n' | ./mask task"
+expect "hello from the task"                               sh -c "printf 'y\n' | ./mask task"
+expect "hello from the task"                               sh -c "cat '$T'/repo/reports/*.txt"
+expect "exit code: 0"                                      sh -c "cat '$T'/repo/reports/*.txt"
+expect "== Saves"                                          sh -c "cat '$T'/repo/reports/*.txt"
+expect "changed since you read it"                         sh -c "./mask task show >/dev/null; echo 'echo sneaky' >> /run/mask/task.sh; ./mask task yes"
+expect "sent: reports/"                                    ./mask report
+expect "GitHub said 401"                                   sh -c "printf 'wrong\n' > '$T/token2'; MASK_TOKEN='$T/token2' ./mask report"
+expect "no GitHub token"                                   env MASK_TOKEN="$T/none" ./mask task
+kill $FAKE
+unset MASK_TOKEN
+
 expect "no command called"                       ./mask -n fly
 
 echo "$passed passed, $failed failed"

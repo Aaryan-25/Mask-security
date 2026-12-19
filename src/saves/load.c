@@ -1,6 +1,7 @@
 /* load.c: load a save, the way its permissions say.
      direct: it boots next time the computer starts (full speed, full control).
      room:   a sealed copy runs in QEMU now, and is deleted when closed. */
+#include <dirent.h>
 #include <stdio.h>
 #include <string.h>
 #include "../mask.h"
@@ -41,13 +42,34 @@ static int boot_next(const char *name, const char *path)
     return run_argv(argv);
 }
 
+/* The newest quick save's name (they're named by the time, so the last one in order). */
+static int newest_quick(char *out)
+{
+    struct dirent *e;
+    DIR *d = opendir(S.saves);
+    out[0] = '\0';
+    if (!d)
+        return fail("no saves yet");
+    while ((e = readdir(d)) != NULL)
+        if (strncmp(e->d_name, "quick-", 6) == 0 && valid_name(e->d_name) && strcmp(e->d_name, out) > 0)
+            snprintf(out, LINE, "%s", e->d_name);
+    closedir(d);
+    return out[0] ? 0 : fail("no quick saves yet (make one with  mask save)");
+}
+
 int cmd_load(int argc, char **argv)
 {
-    char path[PATH];
+    char path[PATH], quick[LINE];
     struct save_conf c;
 
+    /* mask load --quick: the newest quick save (like F9 in a game). */
+    if (argc > 1 && strcmp(argv[1], "--quick") == 0) {
+        if (newest_quick(quick))
+            return 1;
+        argv[1] = quick;
+    }
     if (argc < 2 || !valid_name(argv[1]))
-        return fail("which save? (mask load NAME)");
+        return fail("which save? (mask load NAME, or mask load --quick)");
     save_path(path, argv[1]);
     if (!exists(path))
         return fail("there's no save called '%s'", argv[1]);

@@ -26,7 +26,12 @@ mask setup                                    the first time: makes /saves and t
 
 mask where FILE                               the map: what a file is and where it came from
 mask source FILE                              fetch the source of the Guix program it belongs to, ready to read
+mask changes SAVE [OTHER]                     every file made, changed, moved or deleted since SAVE
+
+mask task [show]                              show Claude's task, and run it only if you type y
+mask report [FILE] | setup                    send a report to your reports repo (setup: your GitHub token, once)
 ```
+`mask load --quick` loads the newest quick save (F9 in Lantern).
 
 ## The map
 
@@ -36,6 +41,29 @@ followed inside that save. `mask source FILE` asks Guix for that exact version's
 `~/.cache/mask/source/NAME-VERSION`; the last line it prints is that folder. Neither needs root.
 Needle's **map** extension shows this on the right (Ctrl+Alt+I) and opens the source (Ctrl+Alt+G).
 `-n` before a command only shows what would run. `-y` answers yes to every question.
+
+## Where did a program put its files?
+
+A program can write anywhere. `mask changes` finds all of it: quick save, run the program, then
+`mask changes quick-…` lists every file made, changed, moved or deleted since, anywhere in the system
+(btrfs compares the two). Run something you don't trust in a room, and everything that changed is its doing.
+Loading the save from before takes it all away again. (Folders that are their own subvolumes, like a separate
+`/home`, aren't in a save, so they don't show.)
+
+## Tasks and reports (working with Claude)
+
+Claude writes a task (the exact commands) into your private repo, `golem-reports`, as `task/next.sh`.
+`doas mask task` downloads it, **shows it to you whole**, and runs it only if you type `y`. Its fingerprint is
+checked, so a task changed after you read it never runs. What it printed goes back as a report
+(`reports/DATE_HOST.txt`), and Claude reads it. Nothing ever runs on its own.
+`doas mask report setup` keeps your GitHub token once (in `/etc/mask/github-token`, root only; it's handed to
+curl through a file, never on the command line). The repo is `reports` in mask.conf.
+
+## Root, with doas
+
+Mask runs as root (btrfs needs it), through OpenDoas: small and readable. `guix/mask-ready.scm` sets it up:
+you're asked for your password for everything except quick save, quick load and listing, so Lantern's keys
+and Needle's map work while a program running as you can't delete or change saves unasked.
 
 ## Permissions (`/saves/NAME.conf`)
 
@@ -73,7 +101,8 @@ that kernel and initrd with `gnu.system=` and `gnu.load=` pointing at the save's
 
 ```
 guix shell gcc-toolchain make -- make        # build (on Guix)
-guix shell gcc-toolchain make -- make test   # tries every command in -n mode; changes nothing
+guix shell gcc-toolchain make -- make test   # every command in -n mode, and task/report against a pretend GitHub
+sudo sh tests/real.sh                        # saves, size limits and changes on a real btrfs test disk
 sudo make install                            # mask to /usr/local/bin
 sudo cp mask.conf /etc/mask.conf
 sudo mask setup                              # makes /saves and turns on space limits
@@ -129,6 +158,10 @@ src/room/inside.c       follows links inside a save (Guix's /gnu/store)
 src/map/place.c         where a file really is, and which Guix program it belongs to
 src/map/where.c         mask where
 src/map/source.c        mask source
+src/map/changes.c       mask changes
+src/remote/github.c     the door to your reports repo (curl, the token, base64)
+src/remote/task.c       mask task
+src/remote/report.c     mask report
 guix/mask-ready.scm     what your Guix config needs
 lantern/mask.conf       the SAVES tab for Lantern
 tests/dry.sh            make test
