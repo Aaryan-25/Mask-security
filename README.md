@@ -29,6 +29,7 @@ mask setup                                    the first time: makes /saves and t
 mask where FILE                               the map: what a file is and where it came from
 mask source FILE                              fetch the source of the Guix program it belongs to, ready to read
 mask changes SAVE [OTHER]                     every file made, changed, moved or deleted since SAVE
+mask map [SAVE]                               every program in the system, biggest first
 
 mask task [show]                              show Claude's task, and run it only if you type y
 mask report [FILE] | setup                    send a report to your reports repo (setup: your GitHub token, once)
@@ -41,7 +42,13 @@ mask report [FILE] | setup                    send a report to your reports repo
 recipe), text you can read, or a program with no recipe ("closed / unknown origin"). A file inside a save is
 followed inside that save. `mask source FILE` asks Guix for that exact version's source and unpacks it once into
 `~/.cache/mask/source/NAME-VERSION`; the last line it prints is that folder. Neither needs root.
-Needle's **map** extension shows this on the right (Ctrl+Alt+I) and opens the source (Ctrl+Alt+G).
+Needle's **map** extension shows this on the right (Ctrl+Alt+I) and opens the source (Ctrl+Alt+G), and colours
+its folder tree by origin: from Guix (teal), yours (purple), closed or unknown (coral).
+
+`mask map` is the whole map in one list: every program the system needs (Guix's `gc --requisites` of the
+running system; a save's whole store with `mask map SAVE`), biggest first, with its version, its lines of code
+(counted when `mask source` fetches it, then kept), and closed ones marked. Pieces Guix makes that aren't
+programs (profiles, settings, boot files) are added up on one line. It's the list for deciding what to cut.
 `-n` before a command only shows what would run. `-v` shows each command as it runs. `-y` answers yes to
 every question.
 
@@ -162,6 +169,7 @@ src/map/place.c         where a file really is, and which Guix program it belong
 src/map/where.c         mask where
 src/map/source.c        mask source
 src/map/changes.c       mask changes
+src/map/map.c           mask map
 src/remote/github.c     the door to your reports repo (curl, the token, base64)
 src/remote/task.c       mask task
 src/remote/report.c     mask report

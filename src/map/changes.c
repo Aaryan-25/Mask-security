@@ -10,7 +10,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/wait.h>
 #include <unistd.h>
 #include "../mask.h"
 
@@ -130,31 +129,12 @@ static int by_path(const void *a, const void *b)
 }
 
 /* Run btrfs send | receive --dump, and note every line. */
+static void each(const char *line, void *data) { (void)data; note(line); }
 static int read_dump(const char *old, const char *now)
 {
     char *argv[] = { "sh", "-c", "btrfs send --no-data -q -p \"$1\" \"$2\" | btrfs receive --dump",
                      "sh", (char *)old, (char *)now, NULL };
-    char line[PATH * 2];
-    int fd[2], status;
-    pid_t pid;
-    FILE *in;
-
-    if (pipe(fd) != 0 || (pid = fork()) < 0)
-        return fail("could not start btrfs");
-    if (pid == 0) {
-        dup2(fd[1], STDOUT_FILENO);
-        close(fd[0]);
-        close(fd[1]);
-        execvp(argv[0], argv);
-        _exit(127);
-    }
-    close(fd[1]);
-    in = fdopen(fd[0], "r");
-    while (fgets(line, sizeof line, in))
-        note(line);
-    fclose(in);
-    waitpid(pid, &status, 0);
-    return WIFEXITED(status) && WEXITSTATUS(status) == 0 ? 0 : fail("btrfs couldn't compare them");
+    return run_lines(argv, each, NULL) ? fail("btrfs couldn't compare them") : 0;
 }
 
 int cmd_changes(int argc, char **argv)

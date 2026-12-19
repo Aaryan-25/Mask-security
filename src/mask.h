@@ -20,6 +20,7 @@ extern int verbose;               /* -v: also show each command it runs  */
 int run(const char *prog, ...);   /* run(prog, arg, ..., NULL); 0 = worked */
 int run_argv(char *const argv[]);
 int run_capture(char *const argv[], char *out, int size);   /* run, keep what it prints */
+int run_lines(char *const argv[], void (*each)(const char *line, void *data), void *data);
 
 /* ---- settings.c: Mask's own settings (/etc/mask.conf) and save paths ---- */
 struct settings {
@@ -68,6 +69,8 @@ struct place {
     char version[LINE];  /* and its version, like 3.11                           */
 };
 int place_find(const char *path, struct place *p);
+int store_name(const char *item, char *name, char *version);   /* HASH-grep-3.11 -> grep, 3.11 */
+long long lines_known(const char *name, const char *version);  /* counted by mask source, or -1 */
 
 /* ---- the commands, one file each ---- */
 int cmd_setup(int argc, char **argv);    /* setup.c           */
@@ -81,6 +84,7 @@ int cmd_room(int argc, char **argv);     /* room/quarantine.c */
 int cmd_where(int argc, char **argv);    /* map/where.c       */
 int cmd_source(int argc, char **argv);   /* map/source.c      */
 int cmd_changes(int argc, char **argv);  /* map/changes.c     */
+int cmd_map(int argc, char **argv);      /* map/map.c         */
 int cmd_task(int argc, char **argv);     /* remote/task.c     */
 int cmd_report(int argc, char **argv);   /* remote/report.c   */
 int room_run(const char *name, const struct save_conf *c, int keep);

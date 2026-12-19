@@ -76,6 +76,16 @@ chmod +x "$T/bin/guix"
 expect "$T/.cache/mask/source/grep-3.11"                   env PATH="$T/bin:$PATH" HOME="$T" ./mask source "$G/usr/bin/grep"
 expect "grep.c"                                            ls "$T/.cache/mask/source/grep-3.11/grep-3.11"
 expect "isn't from a Guix program"                         ./mask source "$T/notes.txt"
+# mask map: every program in a save, biggest first; closed firmware; lines once the source was fetched.
+F=abcdfghijklmnpqrsvwxyz0123456789
+mkdir -p "$G/gnu/store/$F-linux-firmware-20241210/lib"
+head -c 300000 /dev/zero > "$G/gnu/store/$F-linux-firmware-20241210/lib/blob"
+expect "grep                         3.11           1"   env HOME="$T" ./mask map guixsave
+expect "linux-firmware               20241210       closed" env HOME="$T" ./mask map guixsave
+expect "(made by Guix)"                                    env HOME="$T" ./mask map guixsave
+expect "2 programs"                                        env HOME="$T" ./mask map guixsave
+expect "lines of code: 1"                                  sh -c "rm -rf '$T/.cache/mask'; PATH='$T/bin:$PATH' HOME='$T' ./mask source '$G/usr/bin/grep'"
+
 # mask task and mask report, against a pretend GitHub on this computer.
 mkdir -p "$T/repo/task"
 printf 'secret-token\n' > "$T/token"

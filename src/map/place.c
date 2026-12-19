@@ -9,23 +9,17 @@
 #include <string.h>
 #include "../mask.h"
 
-/* /gnu/store/0123...xyz-grep-3.11/bin/grep  ->  item /gnu/store/0123...xyz-grep-3.11, name grep, version 3.11 */
-static void store_item(struct place *p)
+/* A store item's own name, like 0123...xyz-grep-3.11: the program (grep) and version (3.11).
+   Returns 1 when it has a name. */
+int store_name(const char *item, char *name, char *version)
 {
-    const char *store = "/gnu/store/";
-    const char *base, *end, *dash;
-    size_t len;
+    const char *base = strrchr(item, '/') ? strrchr(item, '/') + 1 : item, *dash;
+    size_t len = strlen(base);
 
-    if (strncmp(p->guest, store, strlen(store)) != 0)
-        return;
-    base = p->guest + strlen(store);
-    end = strchr(base, '/');
-    len = end ? (size_t)(end - base) : strlen(base);
-    snprintf(p->item, sizeof p->item, "%s%.*s", store, (int)len, base);
-
+    name[0] = version[0] = '\0';
     /* The first 32 letters are the hash, then '-'. */
     if (len <= 33 || base[32] != '-')
-        return;
+        return 0;
     base += 33, len -= 33;
 
     /* The version starts at the first '-' followed by a digit: grep-3.11, gcc-toolchain-14.2.0 */
@@ -33,11 +27,26 @@ static void store_item(struct place *p)
         if (isdigit((unsigned char)dash[1]))
             break;
     if (dash) {
-        snprintf(p->name, sizeof p->name, "%.*s", (int)(dash - base), base);
-        snprintf(p->version, sizeof p->version, "%.*s", (int)(len - (dash - base) - 1), dash + 1);
+        snprintf(name, LINE, "%.*s", (int)(dash - base), base);
+        snprintf(version, LINE, "%.*s", (int)(len - (dash - base) - 1), dash + 1);
     } else {
-        snprintf(p->name, sizeof p->name, "%.*s", (int)len, base);
+        snprintf(name, LINE, "%.*s", (int)len, base);
     }
+    return 1;
+}
+
+/* /gnu/store/0123...xyz-grep-3.11/bin/grep  ->  item /gnu/store/0123...xyz-grep-3.11, name grep, version 3.11 */
+static void store_item(struct place *p)
+{
+    const char *store = "/gnu/store/";
+    const char *base, *end;
+
+    if (strncmp(p->guest, store, strlen(store)) != 0)
+        return;
+    base = p->guest + strlen(store);
+    end = strchr(base, '/');
+    snprintf(p->item, sizeof p->item, "%s%.*s", store, end ? (int)(end - base) : (int)strlen(base), base);
+    store_name(p->item, p->name, p->version);
 }
 
 /* Fill in P for PATH. Returns 0 when the file was found. */

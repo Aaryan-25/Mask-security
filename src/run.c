@@ -91,3 +91,31 @@ int run_capture(char *const argv[], char *out, int size)
         return 1;
     return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
 }
+
+/* Run a program and hand each line it prints to EACH, as it comes (for long answers). */
+int run_lines(char *const argv[], void (*each)(const char *line, void *data), void *data)
+{
+    char line[PATH * 2];
+    int fd[2], status;
+    pid_t pid;
+    FILE *in;
+
+    if (pipe(fd) != 0 || (pid = fork()) < 0)
+        return fail("could not start %s", argv[0]);
+    if (pid == 0) {
+        dup2(fd[1], STDOUT_FILENO);
+        close(fd[0]);
+        close(fd[1]);
+        execvp(argv[0], argv);
+        _exit(127);
+    }
+    close(fd[1]);
+    in = fdopen(fd[0], "r");
+    while (fgets(line, sizeof line, in)) {
+        line[strcspn(line, "\n")] = '\0';
+        each(line, data);
+    }
+    fclose(in);
+    waitpid(pid, &status, 0);
+    return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+}
