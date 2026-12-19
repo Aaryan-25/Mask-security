@@ -70,14 +70,23 @@ sudo mask setup                              # makes /saves and turns on space l
 Guix doesn't put `/usr/local/bin` on the PATH; add it, or call `/usr/local/bin/mask`. Mask runs as root,
 because btrfs needs it. On another Linux, `make` with any C compiler works the same; see the end of mask.conf.
 
-## Not tested yet on a real machine
+## What's been tested
 
-Every command has been tried in `-n` mode (`make test`), not yet on a real btrfs disk or QEMU. Check these first:
+On a real btrfs disk with QEMU (19 Dec 2026, a test machine, not your laptops):
 
-- **Direct loading** uses `btrfs subvolume set-default`. Whether Guix's GRUB entry then boots the chosen
-  save is the first thing to try: make a save, `mask load` it, restart, and see which one comes up.
-  If it doesn't, set `direct` in mask.conf to your own script.
-- **Rooms** need the save made *after* the reconfigure in "On Guix" above.
+- **Saves:** save, quick save, `--from`, list, info, set, delete, and the mainframe refusing to be deleted.
+  A 200M size limit stopped a file at exactly 200 MiB.
+- **Direct loading:** `mask load` made the save btrfs's default subvolume.
+- **Rooms:** a pretend Guix save, with its kernel behind links into its own `/gnu/store`, booted in QEMU. The room
+  mounted the save over 9p, got `gnu.system=` on its kernel line, had no network card with `network = off`
+  and one (`eth0`) with `network = on`. A throwaway room's copy was deleted and the save was left untouched.
+
+Still to try on your laptops:
+
+- **Whether Guix's GRUB boots the save Mask picks** after `mask load` and a restart. If not, set `direct`
+  in mask.conf to your own script.
+- **A real Guix save in a room**, made after the reconfigure in "On Guix" above. The test room used a small
+  stand-in initrd, not Guix's own.
 - Folders that are their own btrfs subvolumes (like a separate `/home`) are not inside a save; check with
   `sudo btrfs subvolume list /`.
 - **USB in rooms** isn't built yet: a room never gets USB, whatever `usb` says.
