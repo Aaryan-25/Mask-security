@@ -23,7 +23,18 @@ mask load NAME                                load it, the way its 'load' says
 mask room NAME [--keep]                       run it in a sealed room (--keep: run the save itself, not a copy)
 mask delete NAME                              remove it (asks first)
 mask setup                                    the first time: makes /saves and turns on space limits
+
+mask where FILE                               the map: what a file is and where it came from
+mask source FILE                              fetch the source of the Guix program it belongs to, ready to read
 ```
+
+## The map
+
+`mask where FILE` says what a file is: a part of a Guix program (which one, which version, how to see its
+recipe), text you can read, or a program with no recipe ("closed / unknown origin"). A file inside a save is
+followed inside that save. `mask source FILE` asks Guix for that exact version's source and unpacks it once into
+`~/.cache/mask/source/NAME-VERSION`; the last line it prints is that folder. Neither needs root.
+Needle's **map** extension shows this on the right (Ctrl+Alt+I) and opens the source (Ctrl+Alt+G).
 `-n` before a command only shows what would run. `-y` answers yes to every question.
 
 ## Permissions (`/saves/NAME.conf`)
@@ -115,6 +126,9 @@ src/saves/load.c        mask load
 src/saves/delete.c      mask delete
 src/room/quarantine.c   mask room, and loading a save as a room
 src/room/inside.c       follows links inside a save (Guix's /gnu/store)
+src/map/place.c         where a file really is, and which Guix program it belongs to
+src/map/where.c         mask where
+src/map/source.c        mask source
 guix/mask-ready.scm     what your Guix config needs
 lantern/mask.conf       the SAVES tab for Lantern
 tests/dry.sh            make test

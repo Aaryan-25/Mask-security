@@ -6,7 +6,7 @@ CC      ?= cc
 CFLAGS  ?= -O2
 CFLAGS  += -std=c99 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wno-format-truncation
 PREFIX  ?= /usr/local
-SRC      = $(wildcard src/*.c src/saves/*.c src/room/*.c)
+SRC      = $(wildcard src/*.c src/saves/*.c src/room/*.c src/map/*.c)
 
 mask: $(SRC) src/mask.h
 	$(CC) $(CFLAGS) -o $@ $(SRC)

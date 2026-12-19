@@ -1,0 +1,69 @@
+/* place.c: where a file really is, and which Guix program it belongs to.
+   On Guix, almost everything is a link into /gnu/store/HASH-NAME-VERSION/...
+   That store item names the program and its version, and Guix has a recipe and a source for it.
+   A file inside a save is followed inside that save (its links point into the save's own store). */
+#include <ctype.h>
+#include <limits.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+#include "../mask.h"
+
+/* /gnu/store/0123...xyz-grep-3.11/bin/grep  ->  item /gnu/store/0123...xyz-grep-3.11, name grep, version 3.11 */
+static void store_item(struct place *p)
+{
+    const char *store = "/gnu/store/";
+    const char *base, *end, *dash;
+    size_t len;
+
+    if (strncmp(p->guest, store, strlen(store)) != 0)
+        return;
+    base = p->guest + strlen(store);
+    end = strchr(base, '/');
+    len = end ? (size_t)(end - base) : strlen(base);
+    snprintf(p->item, sizeof p->item, "%s%.*s", store, (int)len, base);
+
+    /* The first 32 letters are the hash, then '-'. */
+    if (len <= 33 || base[32] != '-')
+        return;
+    base += 33, len -= 33;
+
+    /* The version starts at the first '-' followed by a digit: grep-3.11, gcc-toolchain-14.2.0 */
+    for (dash = base; (dash = memchr(dash, '-', len - (dash - base))) != NULL; dash++)
+        if (isdigit((unsigned char)dash[1]))
+            break;
+    if (dash) {
+        snprintf(p->name, sizeof p->name, "%.*s", (int)(dash - base), base);
+        snprintf(p->version, sizeof p->version, "%.*s", (int)(len - (dash - base) - 1), dash + 1);
+    } else {
+        snprintf(p->name, sizeof p->name, "%.*s", (int)len, base);
+    }
+}
+
+/* Fill in P for PATH. Returns 0 when the file was found. */
+int place_find(const char *path, struct place *p)
+{
+    size_t saves_len = strlen(S.saves);
+    char real[PATH];
+
+    memset(p, 0, sizeof *p);
+
+    /* Inside a save: /saves/NAME/rest is followed inside /saves/NAME. */
+    if (realpath(S.saves, real) && strncmp(path, S.saves, saves_len) == 0 && path[saves_len] == '/') {
+        const char *name = path + saves_len + 1, *rest = strchr(name, '/');
+        char root[PATH];
+        snprintf(p->save, sizeof p->save, "%.*s", rest ? (int)(rest - name) : (int)strlen(name), name);
+        save_path(root, p->save);
+        if (inside(root, rest ? rest : "/", p->guest) != 0)
+            return fail("%s isn't in the save '%s'", rest ? rest : "/", p->save);
+        snprintf(p->host, sizeof p->host, "%s%s", root, strcmp(p->guest, "/") ? p->guest : "");
+    } else {
+        /* On the running system: just follow the links. */
+        if (!realpath(path, real))
+            return fail("there's nothing at %s", path);
+        snprintf(p->guest, sizeof p->guest, "%s", real);
+        snprintf(p->host, sizeof p->host, "%s", real);
+    }
+    store_item(p);
+    return 0;
+}

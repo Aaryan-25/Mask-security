@@ -16,6 +16,9 @@ static int usage(void)
          "  mask delete NAME                              remove it\n"
          "  mask setup                                    first time: make the saves place\n"
          "\n"
+         "  mask where FILE                               the map: what a file is, where it came from\n"
+         "  mask source FILE                              fetch the source of the program a file belongs to\n"
+         "\n"
          "  -n   only show what would run      -y   answer yes to every question\n"
          "\n"
          "Permission keys: load (direct, room), network (on, off), usb (on, off),\n"
@@ -28,7 +31,8 @@ int main(int argc, char **argv)
     struct { const char *name; int (*fn)(int, char **); } commands[] = {
         { "setup",  cmd_setup  }, { "save",   cmd_save   }, { "list", cmd_list },
         { "info",   cmd_info   }, { "set",    cmd_set    }, { "load", cmd_load },
-        { "delete", cmd_delete }, { "room",   cmd_room   },
+        { "delete", cmd_delete }, { "room",   cmd_room   }, { "where", cmd_where },
+        { "source", cmd_source },
     };
 
     /* -n and -y can come before the command. */

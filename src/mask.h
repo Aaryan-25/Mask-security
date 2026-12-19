@@ -18,6 +18,7 @@ extern int yes_to_all;            /* -y: answer yes without asking       */
 extern int dry_run;               /* -n: only show what would run        */
 int run(const char *prog, ...);   /* run(prog, arg, ..., NULL); 0 = worked */
 int run_argv(char *const argv[]);
+int run_capture(char *const argv[], char *out, int size);   /* run, keep what it prints */
 
 /* ---- settings.c: Mask's own settings (/etc/mask.conf) and save paths ---- */
 struct settings {
@@ -53,6 +54,17 @@ int  conf_read(const char *name, struct save_conf *c);
 int  conf_write(const char *name, const struct save_conf *c);
 int  conf_set(struct save_conf *c, const char *key, const char *value);
 
+/* ---- map/place.c: where a file really is, and which Guix program it belongs to ---- */
+struct place {
+    char save[LINE];     /* the save it's in, or empty for the running system   */
+    char guest[PATH];    /* its real path, as its own system sees it             */
+    char host[PATH];     /* its real path on this disk                           */
+    char item[PATH];     /* its Guix store item (/gnu/store/HASH-NAME-VERSION), or empty */
+    char name[LINE];     /* the Guix program's name, like grep                   */
+    char version[LINE];  /* and its version, like 3.11                           */
+};
+int place_find(const char *path, struct place *p);
+
 /* ---- the commands, one file each ---- */
 int cmd_setup(int argc, char **argv);    /* setup.c           */
 int cmd_save(int argc, char **argv);     /* saves/save.c      */
@@ -62,6 +74,8 @@ int cmd_set(int argc, char **argv);      /* saves/set.c       */
 int cmd_load(int argc, char **argv);     /* saves/load.c      */
 int cmd_delete(int argc, char **argv);   /* saves/delete.c    */
 int cmd_room(int argc, char **argv);     /* room/quarantine.c */
+int cmd_where(int argc, char **argv);    /* map/where.c       */
+int cmd_source(int argc, char **argv);   /* map/source.c      */
 int room_run(const char *name, const struct save_conf *c, int keep);
 int inside(const char *root, const char *path, char *guest);   /* room/inside.c */
 

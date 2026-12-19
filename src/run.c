@@ -57,3 +57,35 @@ int run(const char *prog, ...)
     argv[n] = NULL;
     return run_argv(argv);
 }
+
+/* Run a program and keep what it prints (up to SIZE-1 bytes) in OUT. Not shown, not dry-run:
+   it's only used to ask questions (like where a source is), never to change anything. */
+int run_capture(char *const argv[], char *out, int size)
+{
+    int fd[2], status, n = 0;
+    ssize_t got;
+    pid_t pid;
+
+    out[0] = '\0';
+    if (pipe(fd) != 0)
+        return fail("could not start %s", argv[0]);
+    pid = fork();
+    if (pid < 0)
+        return fail("could not start %s", argv[0]);
+    if (pid == 0) {
+        dup2(fd[1], STDOUT_FILENO);
+        close(fd[0]);
+        close(fd[1]);
+        execvp(argv[0], argv);
+        fprintf(stderr, "mask: %s is not installed\n", argv[0]);
+        _exit(127);
+    }
+    close(fd[1]);
+    while (n < size - 1 && (got = read(fd[0], out + n, size - 1 - n)) > 0)
+        n += (int)got;
+    out[n] = '\0';
+    close(fd[0]);
+    if (waitpid(pid, &status, 0) < 0)
+        return 1;
+    return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+}

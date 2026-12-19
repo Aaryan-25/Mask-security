@@ -52,6 +52,30 @@ expect "-kernel $G/gnu/store/xyz-linux/bzImage"            ./mask -n room guixsa
 expect "-initrd $G/gnu/store/def-initrd/initrd.cpio.gz"    ./mask -n room guixsave --keep
 expect "gnu.system=/gnu/store/abc-system gnu.load=/gnu/store/abc-system/boot" ./mask -n room guixsave --keep
 expect "nothing at /var/guix/profiles/system"              ./mask room homework --keep
+# The map: a Guix program in a save, found through a link into the save's own store.
+H=0123456789abcdfghijklmnpqrsvwxyz
+mkdir -p "$G/gnu/store/$H-grep-3.11/bin" "$G/usr/bin"
+printf '\177ELF pretend program' > "$G/gnu/store/$H-grep-3.11/bin/grep"
+ln -s "/gnu/store/$H-grep-3.11/bin/grep" "$G/usr/bin/grep"
+expect "program: grep"                                     ./mask where "$G/usr/bin/grep"
+expect "version: 3.11"                                     ./mask where "$G/usr/bin/grep"
+expect "really: /gnu/store/$H-grep-3.11/bin/grep"          ./mask where "$G/usr/bin/grep"
+expect "save: guixsave"                                    ./mask where "$G/usr/bin/grep"
+expect "recipe: guix edit grep"                            ./mask where "$G/usr/bin/grep"
+printf 'hello\n' > "$T/notes.txt"
+expect "readable: yes"                                     ./mask where "$T/notes.txt"
+expect "closed / unknown origin"                           ./mask where /bin/sh
+expect "nothing at"                                        ./mask where "$T/nope"
+
+# mask source: a pretend guix that answers with a packed source; mask unpacks it once.
+mkdir -p "$T/bin" "$T/src/grep-3.11"
+printf 'int main(void) { return 0; }\n' > "$T/src/grep-3.11/grep.c"
+tar -czf "$T/grep-3.11.tar.gz" -C "$T/src" grep-3.11
+printf '#!/bin/sh\n[ "$3" = "grep@3.11" ] && echo "%s/grep-3.11.tar.gz"\n' "$T" > "$T/bin/guix"
+chmod +x "$T/bin/guix"
+expect "$T/.cache/mask/source/grep-3.11"                   env PATH="$T/bin:$PATH" HOME="$T" ./mask source "$G/usr/bin/grep"
+expect "grep.c"                                            ls "$T/.cache/mask/source/grep-3.11/grep-3.11"
+expect "isn't from a Guix program"                         ./mask source "$T/notes.txt"
 expect "no command called"                       ./mask -n fly
 
 echo "$passed passed, $failed failed"
