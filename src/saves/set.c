@@ -9,11 +9,8 @@ int cmd_set(int argc, char **argv)
 
     if (argc < 4)
         return fail("mask set NAME KEY VALUE   (like: mask set homework network on)");
-    if (!valid_name(argv[1]))
-        return fail("'%s' isn't a save's name", argv[1]);
-    save_path(path, argv[1]);
-    if (!exists(path))
-        return fail("there's no save called '%s'", argv[1]);
+    if (save_find(argv[1], path, "mask set NAME KEY VALUE"))
+        return 1;
 
     conf_read(argv[1], &c);
     if (strcmp(argv[2], "made") == 0)

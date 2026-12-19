@@ -68,11 +68,8 @@ int cmd_load(int argc, char **argv)
             return 1;
         argv[1] = quick;
     }
-    if (argc < 2 || !valid_name(argv[1]))
-        return fail("which save? (mask load NAME, or mask load --quick)");
-    save_path(path, argv[1]);
-    if (!exists(path))
-        return fail("there's no save called '%s'", argv[1]);
+    if (save_find(argc > 1 ? argv[1] : NULL, path, "mask load NAME, or mask load --quick"))
+        return 1;
     conf_read(argv[1], &c);
 
     if (strcmp(c.load, "room") == 0)

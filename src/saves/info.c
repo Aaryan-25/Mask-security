@@ -7,11 +7,8 @@ int cmd_info(int argc, char **argv)
     char path[PATH], conf[PATH], line[LINE];
     FILE *f;
 
-    if (argc < 2 || !valid_name(argv[1]))
-        return fail("which save? (mask info NAME)");
-    save_path(path, argv[1]);
-    if (!exists(path))
-        return fail("there's no save called '%s'", argv[1]);
+    if (save_find(argc > 1 ? argv[1] : NULL, path, "mask info NAME"))
+        return 1;
 
     /* Its permissions file, as written. */
     conf_path(conf, argv[1]);

@@ -11,14 +11,18 @@
 #include "../mask.h"
 
 #define TOKEN "/etc/mask/github-token"
-#define WORK  "/run/mask"
 
-/* Make /run/mask (root only), where the header and downloads live for a moment. */
+/* Where the header, downloads and the task live for a moment: /run/mask (root only), or $MASK_RUN for tests. */
+const char *gh_work(void)
+{
+    return getenv("MASK_RUN") ? getenv("MASK_RUN") : "/run/mask";
+}
+
 int gh_work_dir(void)
 {
-    mkdir(WORK, 0700);
-    chmod(WORK, 0700);
-    return exists(WORK) ? 0 : fail("could not make %s", WORK);
+    mkdir(gh_work(), 0700);
+    chmod(gh_work(), 0700);
+    return exists(gh_work()) ? 0 : fail("could not make %s (are you root?)", gh_work());
 }
 
 /* Write curl's header file: the token, read from TOKEN_FILE (or $MASK_TOKEN, for tests). */
@@ -35,7 +39,7 @@ static int header_file(char *out)
     fclose(f);
     token[strcspn(token, "\r\n")] = '\0';
 
-    snprintf(out, PATH, "%s/header", WORK);
+    snprintf(out, PATH, "%s/header", gh_work());
     umask(077);
     f = fopen(out, "w");
     if (!f)
@@ -89,7 +93,7 @@ int gh_put(const char *path, const char *file, const char *message)
 
     if (header_file(header))
         return -1;
-    snprintf(body, sizeof body, "%s/upload.json", WORK);
+    snprintf(body, sizeof body, "%s/upload.json", gh_work());
     in = fopen(file, "rb");
     out = fopen(body, "w");
     if (!in || !out) {

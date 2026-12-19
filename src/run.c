@@ -8,6 +8,7 @@
 #include "mask.h"
 
 int dry_run = 0;
+int verbose = 0;
 
 /* Print a command the way you'd type it, quoting words with spaces. */
 static void show(char *const argv[])
@@ -25,7 +26,8 @@ int run_argv(char *const argv[])
     pid_t pid;
     int status;
 
-    show(argv);
+    if (dry_run || verbose)
+        show(argv);
     if (dry_run)
         return 0;
 

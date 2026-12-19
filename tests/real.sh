@@ -45,7 +45,7 @@ expect "nothing changed"                ./mask changes before before
 # Delete, and the mainframe that can't be.
 expect "never deleted"                  ./mask -y delete mainframe
 expect "deleted 'before'"               ./mask -y delete before
-expect "set-default"                    ./mask load mainframe
+expect "set-default"                    ./mask -v load mainframe
 expect "no quick saves yet"             ./mask load --quick
 ./mask save >/dev/null; sleep 1; ./mask save >/dev/null
 expect "loads when you restart"         ./mask load --quick

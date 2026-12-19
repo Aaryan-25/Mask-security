@@ -1,5 +1,7 @@
 # mask-security
 
+**New laptop? Start with `docs/START-HERE.md`**: from Windows or CachyOS to Guix with Mask, Lantern and Needle.
+
 Saves for your whole system, like a game's. Make a save any time; load one later; delete it when you're done.
 One save runs at a time.
 
@@ -40,7 +42,8 @@ recipe), text you can read, or a program with no recipe ("closed / unknown origi
 followed inside that save. `mask source FILE` asks Guix for that exact version's source and unpacks it once into
 `~/.cache/mask/source/NAME-VERSION`; the last line it prints is that folder. Neither needs root.
 Needle's **map** extension shows this on the right (Ctrl+Alt+I) and opens the source (Ctrl+Alt+G).
-`-n` before a command only shows what would run. `-y` answers yes to every question.
+`-n` before a command only shows what would run. `-v` shows each command as it runs. `-y` answers yes to
+every question.
 
 ## Where did a program put its files?
 

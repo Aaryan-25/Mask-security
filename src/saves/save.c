@@ -30,11 +30,8 @@ int cmd_save(int argc, char **argv)
 
     /* What to copy: another save, or the running system. */
     if (from) {
-        if (!valid_name(from))
-            return fail("'%s' isn't a save's name", from);
-        save_path(src, from);
-        if (!exists(src))
-            return fail("there's no save called '%s'", from);
+        if (save_find(from, src, "mask save NAME --from SAVE"))
+            return 1;
     } else {
         snprintf(src, sizeof src, "%s", S.from);
     }

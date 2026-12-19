@@ -23,7 +23,7 @@ static int usage(void)
          "  mask task [show]                              show Claude's task, and run it if you say y\n"
          "  mask report [FILE] | setup                    send a report to your reports repo (setup: the token)\n"
          "\n"
-         "  -n   only show what would run      -y   answer yes to every question\n"
+         "  -n   only show what would run   -v   show each command as it runs   -y   yes to every question\n"
          "\n"
          "Permission keys: load (direct, room), network (on, off), usb (on, off),\n"
          "folders (paths split by ':', or none), size (like 20G, or none).");
@@ -44,6 +44,7 @@ int main(int argc, char **argv)
     while (argc > 1 && argv[1][0] == '-' && argv[1][1] && !argv[1][2]) {
         if (argv[1][1] == 'n')      dry_run = 1;
         else if (argv[1][1] == 'y') yes_to_all = 1;
+        else if (argv[1][1] == 'v') verbose = 1;
         else break;
         argc--, argv++;
     }

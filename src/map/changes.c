@@ -162,17 +162,11 @@ int cmd_changes(int argc, char **argv)
     char save[PATH], other[PATH], a[PATH], b[PATH], tag[64];
     int result, shown = 0;
 
-    if (argc < 2 || !valid_name(argv[1]))
-        return fail("since which save? (mask changes SAVE [OTHER])");
-    save_path(save, argv[1]);
-    if (!exists(save))
-        return fail("there's no save called '%s'", argv[1]);
+    if (save_find(argc > 1 ? argv[1] : NULL, save, "mask changes SAVE [OTHER]"))
+        return 1;
     if (argc > 2) {
-        if (!valid_name(argv[2]))
-            return fail("'%s' isn't a save's name", argv[2]);
-        save_path(other, argv[2]);
-        if (!exists(other))
-            return fail("there's no save called '%s'", argv[2]);
+        if (save_find(argv[2], other, "mask changes SAVE [OTHER]"))
+            return 1;
     } else {
         snprintf(other, sizeof other, "%s", S.from);
     }

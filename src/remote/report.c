@@ -12,6 +12,7 @@
 
 int gh_setup(void);
 int gh_work_dir(void);
+const char *gh_work(void);
 int gh_put(const char *path, const char *file, const char *message);
 
 /* Copy the file at FROM to the end of OUT. */
@@ -44,7 +45,7 @@ int report_send(const char *extra)
     snprintf(name, sizeof name, "%s_%s", when, host);
 
     /* The report, written first to a file. */
-    snprintf(body, sizeof body, "/run/mask/report.txt");
+    snprintf(body, sizeof body, "%s/report.txt", gh_work());
     out = fopen(body, "w");
     if (!out)
         return fail("could not write the report");

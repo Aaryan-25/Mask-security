@@ -14,12 +14,18 @@
 #include "../mask.h"
 
 int gh_work_dir(void);
+const char *gh_work(void);
 int gh_get(const char *path, const char *file);
 int report_send(const char *extra);
 
-#define TASK   "/run/mask/task.sh"
-#define SUM    "/run/mask/task.sum"
-#define RESULT "/run/mask/task-result.txt"
+/* The task, its fingerprint and its result, in the work folder (/run/mask). */
+static char TASK[PATH], SUM[PATH], RESULT[PATH];
+static void name_files(void)
+{
+    snprintf(TASK, sizeof TASK, "%s/task.sh", gh_work());
+    snprintf(SUM, sizeof SUM, "%s/task.sum", gh_work());
+    snprintf(RESULT, sizeof RESULT, "%s/task-result.txt", gh_work());
+}
 
 /* The task's fingerprint (sha256), into OUT. */
 static int fingerprint(char *out, int size)
@@ -72,6 +78,7 @@ int cmd_task(int argc, char **argv)
 
     if (gh_work_dir())
         return 1;
+    name_files();
 
     if (strcmp(how, "yes") == 0 && exists(TASK) && exists(SUM)) {
         /* Lantern's "Run it": the copy shown a moment ago, not a new download. */

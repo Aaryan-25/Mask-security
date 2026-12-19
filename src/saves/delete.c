@@ -8,15 +8,11 @@ int cmd_delete(int argc, char **argv)
 {
     char path[PATH], conf[PATH];
 
-    if (argc < 2 || !valid_name(argv[1]))
-        return fail("which save? (mask delete NAME)");
-    if (strcmp(argv[1], S.keep) == 0)
+    if (argc > 1 && strcmp(argv[1], S.keep) == 0)
         return fail("'%s' is the mainframe: it's never deleted", argv[1]);
-
-    save_path(path, argv[1]);
+    if (save_find(argc > 1 ? argv[1] : NULL, path, "mask delete NAME"))
+        return 1;
     conf_path(conf, argv[1]);
-    if (!exists(path))
-        return fail("there's no save called '%s'", argv[1]);
     if (is_running(path))
         return fail("'%s' is running now: load another save first", argv[1]);
     if (!ask("Delete the save '%s'? This can't be undone.", argv[1]))

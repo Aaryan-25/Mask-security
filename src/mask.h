@@ -16,6 +16,7 @@ extern int yes_to_all;            /* -y: answer yes without asking       */
 
 /* ---- run.c: running other programs (btrfs, qemu) ---- */
 extern int dry_run;               /* -n: only show what would run        */
+extern int verbose;               /* -v: also show each command it runs  */
 int run(const char *prog, ...);   /* run(prog, arg, ..., NULL); 0 = worked */
 int run_argv(char *const argv[]);
 int run_capture(char *const argv[], char *out, int size);   /* run, keep what it prints */
@@ -41,6 +42,7 @@ void conf_path(char *out, const char *name);   /* /saves/NAME.conf   */
 int  exists(const char *path);
 int  is_running(const char *path);             /* is this save the one running now? */
 int  valid_name(const char *name);
+int  save_find(const char *name, char *path, const char *use);   /* a save that exists, or why not */
 
 /* ---- conf.c: a save's permissions (/saves/NAME.conf, kept outside the save) ---- */
 struct save_conf {

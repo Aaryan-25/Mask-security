@@ -138,3 +138,17 @@ int valid_name(const char *name)
             return 0;
     return 1;
 }
+
+/* The save called NAME: checks the name and that it exists, and puts its path in PATH.
+   Returns 0 when it's there; otherwise says what's wrong (USE is how the command is written). */
+int save_find(const char *name, char *path, const char *use)
+{
+    if (!name || !name[0])
+        return fail("which save? (%s)", use);
+    if (!valid_name(name))
+        return fail("'%s' isn't a save's name", name);
+    save_path(path, name);
+    if (!exists(path))
+        return fail("there's no save called '%s' (mask list shows them)", name);
+    return 0;
+}

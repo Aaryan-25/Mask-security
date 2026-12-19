@@ -167,11 +167,8 @@ int cmd_room(int argc, char **argv)
     struct save_conf c;
     int keep = argc > 2 && strcmp(argv[2], "--keep") == 0;
 
-    if (argc < 2 || !valid_name(argv[1]))
-        return fail("which save? (mask room NAME)");
-    save_path(path, argv[1]);
-    if (!exists(path))
-        return fail("there's no save called '%s'", argv[1]);
+    if (save_find(argc > 1 ? argv[1] : NULL, path, "mask room NAME [--keep]"))
+        return 1;
     conf_read(argv[1], &c);
     return room_run(argv[1], &c, keep);
 }
