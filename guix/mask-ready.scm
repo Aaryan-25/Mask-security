@@ -3,7 +3,7 @@
 ;;   sudo guix system reconfigure /etc/config.scm
 ;; Do this before making saves: a save keeps the system it was made from.
 
-(use-modules (gnu) (gnu packages))
+(use-modules (gnu) (gnu packages) (gnu system setuid))
 
 (operating-system
   ;; ... your own host-name, users, bootloader, services ...
