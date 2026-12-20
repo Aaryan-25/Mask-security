@@ -4,7 +4,7 @@
 
 CC      ?= cc
 CFLAGS  ?= -O2
-CFLAGS  += -std=c99 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wno-format-truncation
+CFLAGS  += -std=c99 -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=700 -Wall -Wextra -Wno-format-truncation
 PREFIX  ?= /usr/local
 SRC      = $(wildcard src/*.c src/saves/*.c src/room/*.c src/map/*.c src/remote/*.c)
 

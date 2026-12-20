@@ -4,7 +4,6 @@
    For each program: its size on disk, its version, how many lines of code it is (once its source has been
    fetched with mask source), and whether it's closed (firmware). Pieces Guix makes that aren't programs
    (profiles, settings, boot files) are added up on one line. This is the list for deciding what to cut. */
-#define _XOPEN_SOURCE 700
 #include <ftw.h>
 #include <dirent.h>
 #include <stdio.h>

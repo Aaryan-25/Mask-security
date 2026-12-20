@@ -1,7 +1,6 @@
 /* source.c: fetch the source code of the Guix program a file belongs to, ready to read.
    Asks Guix for that exact version's source; a packed source is unpacked once into
    ~/.cache/mask/source/NAME-VERSION. The last line printed is the folder (Needle opens it). */
-#define _XOPEN_SOURCE 700
 #include <ftw.h>
 #include <stdio.h>
 #include <stdlib.h>
