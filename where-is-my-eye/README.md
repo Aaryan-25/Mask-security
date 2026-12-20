@@ -30,6 +30,7 @@ mask where FILE                               the map: what a file is and where 
 mask source FILE                              fetch the source of the Guix program it belongs to, ready to read
 mask changes SAVE [OTHER]                     every file made, changed, moved or deleted since SAVE
 mask map [SAVE]                               every program in the system, biggest first
+mask breaks NAME [SAVE]                       which pieces need NAME (what breaks if it's swapped)
 mask pieces [SAVE]                            every piece of the OS (golem3/pieces.txt), and what it is now
 
 ```
@@ -58,6 +59,26 @@ A program can write anywhere. `mask changes` finds all of it: quick save, run th
 (btrfs compares the two). Run something you don't trust in a room, and everything that changed is its doing.
 Loading the save from before takes it all away again. (Folders that are their own subvolumes, like a separate
 `/home`, aren't in a save, so they don't show.)
+
+## The map without Guix: our own pieces
+
+Each piece lives in its own folder, `/pieces/NAME-VERSION/`, and the files in `/bin` are links into it.
+So any file's path says which piece owns it. Each piece folder holds a note, `piece`, written when it was built:
+
+```
+name: curl
+version: 8.17.0
+what: downloads
+source: https://curl.se/download/curl-8.17.0.tar.xz
+fingerprint: sha256 4b3d...
+built-with: musl-1.2.5 openssl-3.3.2      baked inside it while building
+needs: busybox-1.37.0 certificates-2025   other pieces it uses while running
+```
+
+`mask where FILE` names its piece and reads its note. `mask map` lists every piece and how they're glued together,
+and marks any "needs" pointing to a piece that isn't here (MISSING). `mask breaks NAME` lists the pieces that need
+NAME: what breaks if you swap it. `mask source FILE` downloads the piece's source from its note, checks the
+fingerprint, and unpacks it. When there's no `/pieces` folder, Mask reads Guix as before.
 
 ## Tasks and reports
 
@@ -164,6 +185,7 @@ src/map/place.c         where a file really is, and which Guix program it belong
 src/map/where.c         mask where
 src/map/source.c        mask source
 src/map/changes.c       mask changes
+src/map/pieces.c        our own map: the pieces and their notes (mask breaks)
 src/map/map.c           mask map
 ../planned/guix/mask-ready.scm     what your Guix config needs
 ../planned/lantern/mask.conf the SAVES tab for Lantern

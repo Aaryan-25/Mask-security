@@ -17,6 +17,18 @@ static struct prog *progs;
 static int count, room;
 static long long other_bytes, other_items;
 static const char *prefix;          /* where the store is on this disk: "" for the running system, or the save */
+static int ours;                    /* 1: the map came from our own pieces (/pieces), not Guix */
+
+/* A piece of our own map: its folder's size, its name and version from its note. */
+static void add_prog(const char *name, const char *version, long long bytes);
+static long long size_of(const char *path);
+static void our_piece(const struct note *n, void *data)
+{
+    char host[PATH];
+    (void)data;
+    snprintf(host, sizeof host, "%s%s/%s", prefix, S.pieces, n->folder);
+    add_prog(n->name, n->version, size_of(host));
+}
 
 /* ---- sizes ---- */
 static long long walked;
@@ -55,6 +67,11 @@ static void item(const char *line, void *data)
         other_bytes += bytes, other_items++;
         return;
     }
+    add_prog(name, version, bytes);
+}
+
+static void add_prog(const char *name, const char *version, long long bytes)
+{
     for (int i = 0; i < count; i++)
         if (!strcmp(progs[i].name, name) && !strcmp(progs[i].version, version)) {
             progs[i].bytes += bytes;
@@ -109,11 +126,17 @@ static int biggest_first(const void *a, const void *b)
 static int collect(const char *save)
 {
     static char root[PATH];
-    count = 0, other_bytes = other_items = 0;
-    if (save) {                                        /* a save */
+    count = 0, other_bytes = other_items = 0, ours = 0;
+    if (save) {
         if (save_find(save, root, "mask map [SAVE]"))
             return 1;
-        prefix = root;
+    } else {
+        snprintf(root, sizeof root, "%s", strcmp(S.from, "/") ? S.from : "");
+    }
+    prefix = root;
+    if (pieces_each(root, our_piece, NULL) >= 0)      /* our own pieces: the map is their notes */
+        return ours = 1, 0;
+    if (save) {                                        /* a save */
         every_item(root);
     } else {                                           /* the running system */
         char *ask[] = { "guix", "gc", "--requisites", "/run/current-system", NULL };
@@ -126,6 +149,47 @@ static int collect(const char *save)
     if (count == 0 && other_items == 0)
         return fail("no Guix store here (/gnu/store): the map needs Guix");
     return 0;
+}
+
+/* Our own map: how the pieces are glued together, and any link to a piece that isn't here. */
+static int missing;
+static void link_list(const char *label, const char *list, int check)
+{
+    char copy[LINE];
+    int n = 0;
+    snprintf(copy, sizeof copy, "%s", list);
+    printf("      %-12s", label);
+    for (char *w = strtok(copy, " "); w; w = strtok(NULL, " "), n++) {
+        int here = !check || piece_here(prefix, w);
+        printf("%s%s%s", n ? ", " : "", w, here ? "" : " (MISSING)");
+        missing += !here;
+    }
+    printf("%s\n", n ? "" : "(nothing)");
+}
+static void glue(const struct note *n, void *data)
+{
+    (void)data;
+    printf("  %s%s%s\n", n->folder, n->what[0] ? ": " : "", n->what);
+    if (!n->version[0] && !n->what[0] && !n->needs[0])
+        printf("      (no note: this piece isn't fully on the map)\n");
+    link_list("needs:", n->needs, 1);                  /* while running: must be here */
+    link_list("built with:", n->built_with, 0);        /* baked inside it while building */
+}
+static int links(void)
+{
+    char size[16];
+    long long total = 0;
+    for (int i = 0; i < count; i++)
+        total += progs[i].bytes;
+    human(size, total);
+    printf("\n%d pieces, %s in all.\n\nHow they're glued together:\n", count, size);
+    missing = 0;
+    pieces_each(prefix, glue, NULL);
+    if (missing)
+        printf("\n%d link(s) point to a piece that isn't here.\n", missing);
+    else
+        printf("\nEvery link points to a piece that's here.\n");
+    return missing ? 1 : 0;
 }
 
 int cmd_map(int argc, char **argv)
@@ -150,6 +214,8 @@ int cmd_map(int argc, char **argv)
         shut += p->closed;
         if (lines >= 0) lines_total += lines, counted++;
     }
+    if (ours)
+        return links();
     human(size, other_bytes);
     printf("%9s  %-28s %lld pieces (profiles, settings, boot files)\n", size, "(made by Guix)", other_items);
     human(size, total + other_bytes);

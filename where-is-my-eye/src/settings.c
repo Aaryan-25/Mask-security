@@ -14,6 +14,7 @@ struct settings S;
 static void defaults(void)
 {
     snprintf(S.saves,   sizeof S.saves,   "/saves");
+    snprintf(S.pieces,  sizeof S.pieces,  "/pieces");
     snprintf(S.from,    sizeof S.from,    "/");
     snprintf(S.keep,    sizeof S.keep,    "mainframe");
     snprintf(S.direct,  sizeof S.direct,  "btrfs subvolume set-default {path}");
@@ -42,6 +43,7 @@ static void apply(const char *key, const char *value, int line)
 {
     struct { const char *key; char *to; size_t size; } table[] = {
         { "saves",   S.saves,   sizeof S.saves   },
+        { "pieces",  S.pieces,  sizeof S.pieces  },
         { "from",    S.from,    sizeof S.from    },
         { "keep",    S.keep,    sizeof S.keep    },
         { "direct",  S.direct,  sizeof S.direct  },

@@ -49,6 +49,29 @@ static void store_item(struct place *p)
     store_name(p->item, p->name, p->version);
 }
 
+/* /pieces/curl-8.17.0/bin/curl  ->  item /pieces/curl-8.17.0, and its note's name and version */
+static void piece_item(struct place *p)
+{
+    size_t len = strlen(S.pieces);
+    const char *base, *end;
+    char root[PATH] = "";
+    struct note n;
+
+    if (strncmp(p->guest, S.pieces, len) != 0 || p->guest[len] != '/')
+        return;
+    base = p->guest + len + 1;
+    end = strchr(base, '/');
+    snprintf(n.folder, sizeof n.folder, "%.*s", end ? (int)(end - base) : (int)strlen(base), base);
+    snprintf(p->item, sizeof p->item, "%s/%s", S.pieces, n.folder);
+    if (p->save[0])
+        save_path(root, p->save);
+    if (note_read(root, n.folder, &n) == 0) {
+        snprintf(p->name, sizeof p->name, "%s", n.name);
+        snprintf(p->version, sizeof p->version, "%s", n.version);
+    }
+    p->ours = 1;
+}
+
 /* Fill in P for PATH. Returns 0 when the file was found. */
 int place_find(const char *path, struct place *p)
 {
@@ -74,5 +97,6 @@ int place_find(const char *path, struct place *p)
         snprintf(p->host, sizeof p->host, "%s", real);
     }
     store_item(p);
+    piece_item(p);
     return 0;
 }

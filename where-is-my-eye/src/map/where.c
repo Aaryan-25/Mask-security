@@ -50,7 +50,28 @@ int cmd_where(int argc, char **argv)
         printf("really: %s\n", p.guest);
     printf("kind: %s\n", kind);
 
-    if (p.name[0]) {
+    if (p.ours) {
+        char root[PATH] = "";
+        struct note n;
+        const char *folder = strrchr(p.item, '/') + 1;
+        if (p.save[0])
+            save_path(root, p.save);
+        printf("from: our pieces\n");
+        printf("piece: %s\n", folder);
+        if (note_read(root, folder, &n) != 0) {
+            printf("note: missing (%s/piece): this piece isn't fully on the map\n", p.item);
+            return 0;
+        }
+        printf("program: %s\n", n.name);
+        if (n.version[0]) printf("version: %s\n", n.version);
+        if (n.what[0]) printf("does: %s\n", n.what);
+        printf("made from: %s\n", n.source[0] ? n.source : "(not written down)");
+        if (n.fingerprint[0]) printf("fingerprint: %s\n", n.fingerprint);
+        printf("built with: %s\n", n.built_with[0] ? n.built_with : "(nothing else)");
+        printf("needs: %s\n", n.needs[0] ? n.needs : "(nothing else)");
+        printf("what breaks: mask breaks %s\n", n.name);
+        printf("source: mask source %s\n", argv[1]);
+    } else if (p.name[0]) {
         printf("from: guix\n");
         printf("program: %s\n", p.name);
         if (p.version[0])

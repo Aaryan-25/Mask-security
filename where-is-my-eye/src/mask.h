@@ -25,6 +25,7 @@ int run_lines(char *const argv[], void (*each)(const char *line, void *data), vo
 /* ---- settings.c: Mask's own settings (/etc/mask.conf) and save paths ---- */
 struct settings {
     char saves[PATH];    /* where saves live                              */
+    char pieces[PATH];   /* where the pieces live, one folder each (/pieces) */
     char from[PATH];     /* what a new save copies when no --from is given */
     char keep[LINE];     /* the save that's never deleted (the mainframe) */
     char direct[LINE];   /* the command that makes a save boot next       */
@@ -65,8 +66,18 @@ struct place {
     char item[PATH];     /* its Guix store item (/gnu/store/HASH-NAME-VERSION), or empty */
     char name[LINE];     /* the Guix program's name, like grep                   */
     char version[LINE];  /* and its version, like 3.11                           */
+    int ours;            /* 1: a piece of our own map (/pieces), not Guix          */
 };
 int place_find(const char *path, struct place *p);
+
+/* ---- map/pieces.c: our own map: /pieces/NAME-VERSION/ with a note (piece) in each ---- */
+struct note {
+    char folder[LINE], name[LINE], version[LINE], what[LINE];
+    char source[LINE], fingerprint[LINE], built_with[LINE], needs[LINE];
+};
+int note_read(const char *root, const char *folder, struct note *n);
+int pieces_each(const char *root, void (*each)(const struct note *n, void *data), void *data);
+int piece_here(const char *root, const char *folder);
 int store_name(const char *item, char *name, char *version);   /* HASH-grep-3.11 -> grep, 3.11 */
 long long lines_known(const char *name, const char *version);  /* counted by mask source, or -1 */
 
@@ -83,6 +94,7 @@ int cmd_source(int argc, char **argv);   /* map/source.c      */
 int cmd_changes(int argc, char **argv);  /* map/changes.c     */
 int cmd_map(int argc, char **argv);      /* map/map.c         */
 int cmd_pieces(int argc, char **argv);   /* map/map.c         */
+int cmd_breaks(int argc, char **argv);   /* map/pieces.c      */
 int inside(const char *root, const char *path, char *guest);   /* map/inside.c */
 
 #endif

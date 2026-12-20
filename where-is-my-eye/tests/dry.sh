@@ -87,6 +87,38 @@ expect "coreutils (not on this system)"                    env MASK_PIECES="$T/p
 expect "now:   (missing)"                                  env MASK_PIECES="$T/pieces.txt" ./mask pieces guixsave
 expect "no list of pieces"                                 env MASK_PIECES="$T/none" ./mask pieces guixsave
 
+# Our own map (no Guix): each piece in /pieces/NAME-VERSION/ with a note; /bin links point into it.
+O="$T/saves/ours"
+mkdir -p "$O/bin" "$O/pieces/busybox-1.37.0/bin" "$O/pieces/curl-8.17.0/bin" "$T/src/curl-8.17.0"
+printf 'int main(void) { return 0; }\n' > "$T/src/curl-8.17.0/curl.c"
+tar -cf "$T/curl.tar" -C "$T/src" curl-8.17.0
+SUM=$(sha256sum "$T/curl.tar" | cut -d' ' -f1)
+printf '\177ELFbusybox' > "$O/pieces/busybox-1.37.0/bin/busybox"
+printf '\177ELFcurl' > "$O/pieces/curl-8.17.0/bin/curl"
+ln -s /pieces/curl-8.17.0/bin/curl "$O/bin/curl"
+printf 'name: busybox\nversion: 1.37.0\nwhat: commands and shell\nsource: https://busybox.net/downloads/busybox-1.37.0.tar.bz2\nfingerprint: sha256 33\nbuilt-with: musl-1.2.5\nneeds: \n' > "$O/pieces/busybox-1.37.0/piece"
+printf 'name: curl\nversion: 8.17.0\nwhat: downloads\nsource: file://%s/curl.tar\nfingerprint: sha256 %s\nbuilt-with: musl-1.2.5\nneeds: busybox-1.37.0 certificates-2025\n' "$T" "$SUM" > "$O/pieces/curl-8.17.0/piece"
+expect "piece: curl-8.17.0"                  ./mask where "$O/bin/curl"
+expect "from: our pieces"                    ./mask where "$O/bin/curl"
+expect "really: /pieces/curl-8.17.0/bin/curl" ./mask where "$O/bin/curl"
+expect "needs: busybox-1.37.0 certificates-2025" ./mask where "$O/bin/curl"
+expect "built with: musl-1.2.5"              ./mask where "$O/bin/curl"
+expect "what breaks: mask breaks curl"       ./mask where "$O/bin/curl"
+expect "from: outside guix"                  ./mask where "$O/bin"
+expect "2 pieces"                            ./mask map ours
+expect "certificates-2025 (MISSING)"         ./mask map ours
+expect "1 link(s) point to a piece that isn't here" ./mask map ours
+mkdir -p "$O/pieces/certificates-2025"
+expect "note: missing"                       sh -c "mkdir -p '$O/pieces/certificates-2025/etc'; touch '$O/pieces/certificates-2025/etc/ca.crt'; ./mask where '$O/pieces/certificates-2025/etc/ca.crt'"
+expect "Every link points to a piece that's here" ./mask map ours
+expect "curl-8.17.0                  needs it while running" ./mask breaks busybox ours
+expect "curl-8.17.0                  was built with it"      ./mask breaks musl ours
+expect "nothing else uses it"                ./mask breaks curl ours
+expect "$T/.cache/mask/source/curl-8.17.0"   env HOME="$T" ./mask source "$O/bin/curl"
+expect "curl.c"                              ls "$T/.cache/mask/source/curl-8.17.0/curl-8.17.0"
+expect "lines of code: 1"                    sh -c "rm -rf '$T/.cache/mask'; HOME='$T' ./mask source '$O/bin/curl'"
+expect "doesn't match curl-8.17.0's fingerprint" sh -c "rm -rf '$T/.cache/mask'; echo extra >> '$T/curl.tar'; HOME='$T' ./mask source '$O/bin/curl'"
+expect "no pieces on the map"                ./mask breaks curl homework
 
 expect "no command called"                       ./mask -n fly
 

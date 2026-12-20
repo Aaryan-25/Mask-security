@@ -1,4 +1,5 @@
-/* source.c: fetch the source code of the Guix program a file belongs to, ready to read.
+/* source.c: fetch the source code of the program a file belongs to, ready to read.
+   Our own pieces: from the address in the piece's note. Guix programs: asked from Guix.
    Asks Guix for that exact version's source; a packed source is unpacked once into
    ~/.cache/mask/source/NAME-VERSION. The last line printed is the folder (Needle opens it). */
 #include <ftw.h>
@@ -64,6 +65,48 @@ static void count_lines(const char *folder, const char *name, const char *versio
     say("lines of code: %lld", counted);
 }
 
+/* Our own pieces: the note says where the source is. A git address is cloned; anything else is
+   downloaded, its fingerprint checked (a mismatch is thrown away), and unpacked. */
+static int source_ours(const struct place *p, const char *home)
+{
+    char root[PATH] = "", dest[PATH], file[PATH], sum[LINE];
+    struct note n;
+    const char *folder = strrchr(p->item, '/') + 1;
+
+    if (p->save[0])
+        save_path(root, p->save);
+    if (note_read(root, folder, &n) != 0 || !n.source[0])
+        return fail("%s has no note saying where its source is", folder);
+    snprintf(dest, sizeof dest, "%s/.cache/mask/source/%s", home ? home : "/tmp", folder);
+    if (!exists(dest)) {
+        say("getting the source of %s from %s …", folder, n.source);
+        if (!strncmp(n.fingerprint, "git ", 4) || strstr(n.source, ".git") || strstr(n.source, "github.com/")) {
+            if (run("git", "clone", "-q", n.source, dest, NULL))
+                return fail("couldn't get %s", n.source);
+            if (!strncmp(n.fingerprint, "git ", 4))
+                run("git", "-C", dest, "checkout", "-q", n.fingerprint + 4, NULL);
+        } else {
+            snprintf(file, sizeof file, "%s.download", dest);
+            if (run("mkdir", "-p", dest, NULL) || run("curl", "-fsSL", "-o", file, n.source, NULL))
+                return fail("couldn't download %s", n.source);
+            if (!strncmp(n.fingerprint, "sha256 ", 7)) {
+                char *ask[] = { "sha256sum", file, NULL };
+                if (run_capture(ask, sum, sizeof sum) || strncmp(sum, n.fingerprint + 7, 64) != 0) {
+                    run("rm", "-rf", file, dest, NULL);
+                    return fail("the download doesn't match %s's fingerprint: thrown away", folder);
+                }
+            }
+            if (run("tar", "-xf", file, "-C", dest, NULL))
+                return fail("could not unpack %s", file);
+            remove(file);
+        }
+    }
+    if (lines_known(n.name, n.version) < 0)
+        count_lines(dest, n.name, n.version);
+    say("%s", dest);
+    return 0;
+}
+
 int cmd_source(int argc, char **argv)
 {
     char want[LINE], got[PATH], dest[PATH], *line;
@@ -75,6 +118,8 @@ int cmd_source(int argc, char **argv)
         return fail("which file? (mask source FILE)");
     if (place_find(argv[1], &p))
         return 1;
+    if (p.ours)
+        return source_ours(&p, home);
     if (!p.name[0])
         return fail("%s isn't from a Guix program, so there's no recipe or source to fetch", argv[1]);
 
