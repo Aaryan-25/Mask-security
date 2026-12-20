@@ -55,13 +55,13 @@ static void allow(const char *path, unsigned long long access, const char *why)
     struct landlock_path_beneath_attr rule = { 0 };
     struct stat st;
 
-    if (stat(path, &st) != 0)
-        return;
-    rule.allowed_access = access & fs_all & (S_ISDIR(st.st_mode) ? ~0ULL : FILE_ONLY);
-    if (dry_run) {
+    if (dry_run) {                                     /* a dry run shows the rule even if the folder isn't made yet */
         printf("  %-6s %s%s%s\n", access == READ ? "read" : "write", path, why ? "   " : "", why ? why : "");
         return;
     }
+    if (stat(path, &st) != 0)
+        return;
+    rule.allowed_access = access & fs_all & (S_ISDIR(st.st_mode) ? ~0ULL : FILE_ONLY);
     if ((rule.parent_fd = open(path, O_PATH | O_CLOEXEC)) < 0)
         return;
     syscall(SYS_landlock_add_rule, ruleset, LANDLOCK_RULE_PATH_BENEATH, &rule, 0);
