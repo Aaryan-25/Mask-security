@@ -36,7 +36,8 @@ struct settings {
     char kernel[PATH];   /* a save's kernel, for rooms (inside the save)  */
     char initrd[PATH];   /* a save's initrd, for rooms                    */
     char memory[32];     /* a room's memory, in MB                        */
-    char display[32];    /* how a room's screen is shown                  */
+    char display[32];    /* how a room's screen is shown (none: this terminal) */
+    char append[LINE];   /* extra words for a room's kernel command line  */
 };
 extern struct settings S;
 int  settings_load(void);
@@ -116,6 +117,9 @@ int  cmd_rooms(int argc, char **argv);           /* ../mantle-of-lies/src/show.c
 int  cmd_refused(int argc, char **argv);
 void room_words(const struct room *r, char *out, int size);
 int  cmd_run(int argc, char **argv);             /* ../mantle-of-lies/src/run.c: a program in its room */
+int  cmd_room(int argc, char **argv);            /* ../mantle-of-lies/src/room.c: a save as a sealed computer */
+struct save_conf;
+int  room_run(const char *name, const struct save_conf *c, int keep);
 int inside(const char *root, const char *path, char *guest);   /* map/inside.c */
 
 #endif

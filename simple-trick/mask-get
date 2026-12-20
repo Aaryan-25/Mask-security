@@ -1,14 +1,21 @@
 #!/bin/sh
-# mask-get (mask get): Simple Trick: get a piece, built on GitHub, and put it in its folder.
-#   mask get NAME          download NAME's newest build, check its fingerprint, unpack it into /pieces/NAME-VERSION,
-#                          link its files into place, make /data/NAME. An older version of it is replaced.
-#   mask get NAME --here   build it on this computer instead (needs the compiler piece: not on the system yet)
+# mask-get (mask get): Simple Trick: get a piece and put it in its folder, on the map.
+#   mask get NAME          download NAME's newest build from GitHub, check its fingerprint, unpack it into
+#                          /pieces/NAME-VERSION, link its files into place, make /data/NAME. The pieces it
+#                          needs (its note's  needs:  line) are fetched too. An older version is replaced.
+#   mask get NAME --here   build it on this computer, from its recipe (the same one GitHub uses), with the
+#                          compiler piece (mask get gcc first). Rebuilds it even if it's here: change its
+#                          source or recipe, build again. Its note says  built-on: here .
 #   mask get --rows        the pieces on this system (/etc/mask/pieces.conf), as Lantern rows
-# Where builds come from: the newest "scratch" release of Aaryan-25/golem (tests set GOLEM_RELEASES).
-# A piece that isn't in rooms.conf is "unknown": locked down until you allow more.
+# Where builds come from: the newest "scratch" release of Aaryan-25/golem. MASK_GET_FROM=FOLDER uses a folder
+# instead (a USB stick, or the tests' pieces disk) holding pieces.sums, the NAME-VERSION.tar.gz files and
+# recipes.tar.gz. A piece that isn't in rooms.conf is "unknown": locked down until you allow more.
 set -eu
+# Mask is an admin: it uses curl and the compiler directly, not through their doors in /rooms.
+PATH=$(printf %s "$PATH" | sed 's|^/rooms:||; s|:/rooms||'); export PATH
 LIST=${GOLEM_RELEASES:-https://api.github.com/repos/Aaryan-25/golem/releases?per_page=30}
 PIECES=${MASK_PIECES_DIR:-/pieces}; ROOT=${MASK_ROOT:-}; CONF=$ROOT/etc/mask/pieces.conf
+FROM=${MASK_GET_FROM:-}
 
 if [ "${1:-}" = --rows ]; then
     [ -f "$CONF" ] || { echo "show|no pieces.conf||"; exit 0; }
@@ -16,38 +23,121 @@ if [ "${1:-}" = --rows ]; then
         [ -n "$name" ] && echo "show|$name|$version (built on $built)||$source"; done
     exit 0
 fi
-NAME=${1:?which piece? (mask get NAME)}
-[ "${2:-}" = --here ] && { echo "mask get: building here needs the compiler piece, which isn't on this system yet"; exit 1; }
-WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
+NAME=${1:?which piece? (mask get NAME, or mask get NAME --here)}
+HERE=; [ "${2:-}" = --here ] && HERE=1
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/mask-get.XXXXXX"); trap 'rm -rf "$WORK"' EXIT
 
-curl -fsSL "$LIST" -o "$WORK/list.json" || { echo "mask get: couldn't reach GitHub"; exit 1; }
-URL=$(tr ',{}' '\n\n\n' < "$WORK/list.json" | awk -F'"' '
-    $2 == "tag_name" && $4 ~ /^scratch-/ && !tag { tag = $4 }
-    tag && $2 == "browser_download_url" && $4 ~ /\/pieces\.sums$/ { print $4; exit }')
-[ -n "$URL" ] || { echo "mask get: no release with pieces found"; exit 1; }
-curl -fsSL "$URL" -o "$WORK/sums"                  # lines: sha256  NAME-VERSION.tar.gz
-LINE=$(grep -E "  $NAME-[^ ]+\.tar\.gz$" "$WORK/sums" | head -1)
+# Where the release's files are: a folder, or the newest scratch release on GitHub. Sets BASE.
+find_base() {
+    if [ -n "$FROM" ]; then BASE=$FROM; return; fi
+    curl -fsSL "$LIST" -o "$WORK/list.json" || { echo "mask get: couldn't reach GitHub"; exit 1; }
+    url=$(tr ',{}' '\n\n\n' < "$WORK/list.json" | awk -F'"' '
+        $2 == "tag_name" && $4 ~ /^scratch-/ && !tag { tag = $4 }
+        tag && $2 == "browser_download_url" && $4 ~ /\/pieces\.sums$/ { print $4; exit }')
+    [ -n "$url" ] || { echo "mask get: no release with pieces found"; exit 1; }
+    BASE=${url%/pieces.sums}
+}
+grab() {                        # grab FILE TO: one file of the release
+    if [ -n "$FROM" ]; then cp "$BASE/$1" "$2"; else curl -fsSL "$BASE/$1" -o "$2"; fi
+}
+
+# Take away a piece's links and folder (every version of NAME): your saves still have it.
+take_away() {
+    for old in "$ROOT$PIECES/$1"-*; do
+        [ -d "$old" ] && [ "$(sed -n 's/^name: //p' "$old/piece" 2>/dev/null)" = "$1" ] || continue
+        o=${old##*/}
+        (cd "$old" && find . ! -type d ! -path ./piece) | sed 's|^\./||' | while read -r rel; do
+            [ "$(readlink "$ROOT/$rel" 2>/dev/null)" = "$PIECES/$o/$rel" ] && rm -f "$ROOT/$rel"; done
+        rm -rf "$old"; echo "replaced: $o"
+    done
+}
+# Put a finished folder in place and link its files. A path another piece already owns stops it.
+place() {                       # place NAME FOLDER DIR
+    take_away "$1"
+    mv "$3" "$ROOT$PIECES/$2"
+    (cd "$ROOT$PIECES/$2" && find . ! -type d ! -path ./piece) | sed 's|^\./||' | while read -r rel; do
+        if [ -e "$ROOT/$rel" ] || [ -L "$ROOT/$rel" ]; then echo "mask get: /$rel already belongs to another piece"; exit 1; fi
+        mkdir -p "$(dirname "$ROOT/$rel")"; ln -s "$PIECES/$2/$rel" "$ROOT/$rel"
+    done
+    mkdir -p "$ROOT/data/$1"
+}
+# The pieces its note says it needs, fetched the same way if no version of them is here.
+get_needs() {
+    for f in $(sed -n 's/^needs://p' "$ROOT$PIECES/$1/piece"); do
+        [ -d "$ROOT$PIECES/$f" ] && continue
+        n=$(echo "$f" | sed -E 's/-(git-[0-9a-f]+|v?[0-9][^-]*)$//')
+        case "$n" in seed|"$NAME") continue;; esac
+        ls -d "$ROOT$PIECES/$n"-* >/dev/null 2>&1 && continue
+        echo "$NAME needs $n: getting it"
+        "$0" "$n"
+    done
+}
+
+# ---- build it here: the recipe from the release, the source from where the recipe says ----
+build_here() {
+    command -v gcc >/dev/null || { echo "mask get: building here needs the compiler: mask get gcc"; exit 1; }
+    grab recipes.tar.gz "$WORK/recipes.tar.gz" || { echo "mask get: the release has no recipes"; exit 1; }
+    mkdir -p "$WORK/r" && tar -xzf "$WORK/recipes.tar.gz" -C "$WORK/r"
+    R=$WORK/r/pieces/$NAME
+    [ -f "$R/build" ] || { echo "mask get: there's no recipe for $NAME"; exit 1; }
+    if grep -q '^part ' "$R/build"; then
+        echo "mask get: $NAME needs parts built with meson or cmake, which aren't on Golem yet: mask get $NAME (from GitHub)"; exit 1
+    fi
+    set -- $(head -1 "$R/source"); SUM=-; mkdir -p "$WORK/src"
+    case "$1" in
+    latest)  set -- "$2$(curl -fsSL "$2" | grep -oE "$3[0-9.]*\.tar\.(xz|gz)" | sort -uV | tail -1)" unpinned;;
+    release) set -- "$(curl -fsSL "$2" | grep -o "https://[^\"]*/$3" | head -1)" unpinned;;
+    latest-stable) set -- "$(curl -fsSL https://www.kernel.org/releases.json | tr ',' '\n' | grep -o 'https://cdn.kernel.org[^"]*linux-[0-9.]*\.tar\.xz' | head -1)" "$2";;
+    esac
+    case "$1" in
+    git)
+        repo=${2#https://github.com/}; repo=${repo%.git}
+        [ "$repo" != "$2" ] || { echo "mask get: $NAME comes from git outside GitHub; that needs git, not on Golem yet"; exit 1; }
+        sha=$(curl -fsSL "https://api.github.com/repos/$repo/commits/$3" | sed -n 's/^  "sha": "\([0-9a-f]*\)".*/\1/p' | head -1)
+        curl -fsSL "https://codeload.github.com/$repo/tar.gz/$3" | tar -xz -C "$WORK/src"
+        SRC=$2; SUM="git $sha"; VER="git-$(echo "$sha" | cut -c1-7)"
+        case "$3" in *[0-9]*.*) VER=$(echo "$3" | sed 's/^[^0-9]*//');; esac;;
+    http*)
+        curl -fsSL -o "$WORK/archive" "$1"
+        sum=$(sha256sum "$WORK/archive" | cut -d' ' -f1); SRC=$1; SUM="sha256 $sum"
+        if [ "$2" != unpinned ] && [ "$2" != "$sum" ]; then echo "mask get: $NAME's source doesn't match its checksum: refusing it"; exit 1; fi
+        VER=$(basename "$1" | sed -E 's/\.tar\..*$//; s/^[^0-9]*-v?([0-9])/\1/')
+        tar -xf "$WORK/archive" -C "$WORK/src";;
+    *)  echo "mask get: $NAME's source ($1) can't be fetched here yet"; exit 1;;
+    esac
+    top=$(ls "$WORK/src"); [ "$(echo "$top" | wc -l)" = 1 ] && S=$WORK/src/$top || S=$WORK/src
+    FOLDER=$NAME-$VER; DEST=$WORK/built/$FOLDER; OUT=$WORK/out; HERE=$WORK/r; PIECE=$NAME
+    export DEST OUT HERE WORK PIECE; mkdir -p "$DEST" "$OUT"
+    echo "building $FOLDER here (the log: /data/mask/build-$NAME.log) …"
+    mkdir -p "$ROOT/data/mask"
+    if ! (cd "$S" && . "$R/build") > "$ROOT/data/mask/build-$NAME.log" 2>&1; then
+        tail -15 "$ROOT/data/mask/build-$NAME.log"; echo "mask get: building $NAME failed"; exit 1
+    fi
+    needs=; for n in $(sed -n 's/^needs: //p' "$R/about"); do
+        f=$(ls -d "$ROOT$PIECES/$n"-* 2>/dev/null | head -1); needs="$needs ${f:+${f##*/}}${f:-$n}"; done
+    { echo "name: $NAME"; echo "version: $VER"; echo "what: $(sed -n 's/^what: //p' "$R/about")"
+      echo "source: $SRC"; echo "fingerprint: $SUM"
+      echo "built-with: gcc-$(gcc -dumpversion) $(ls -d "$ROOT$PIECES"/musl-* "$ROOT$PIECES"/binutils-* 2>/dev/null | sed 's|.*/||' | tr '\n' ' ')"
+      echo "built-on: here"; echo "needs:$needs"
+    } > "$DEST/piece"
+    place "$NAME" "$FOLDER" "$DEST"
+    echo "built here: $FOLDER (its note: $PIECES/$FOLDER/piece)"
+}
+
+find_base
+if [ -n "$HERE" ]; then build_here; exit 0; fi
+
+grab pieces.sums "$WORK/sums"                    # lines: sha256  NAME-VERSION.tar.gz
+LINE=$(grep -E "  $NAME-[^ ]+\.tar\.gz$" "$WORK/sums" | grep -vE "  $NAME-[a-z]" | head -1 || true)
+[ -n "$LINE" ] || LINE=$(grep -E "  $NAME-[^ ]+\.tar\.gz$" "$WORK/sums" | head -1 || true)
 [ -n "$LINE" ] || { echo "mask get: there's no piece called $NAME in the newest build"; exit 1; }
 SUM=${LINE%% *}; FILE=${LINE##* }; FOLDER=${FILE%.tar.gz}
-[ -d "$ROOT$PIECES/$FOLDER" ] && { echo "already here: $FOLDER"; exit 0; }
+if [ -d "$ROOT$PIECES/$FOLDER" ]; then echo "already here: $FOLDER"; get_needs "$FOLDER"; exit 0; fi
 
 echo "getting $FOLDER …"
-curl -fsSL "${URL%/pieces.sums}/$FILE" -o "$WORK/$FILE"
+grab "$FILE" "$WORK/$FILE"
 [ "$(sha256sum "$WORK/$FILE" | cut -d' ' -f1)" = "$SUM" ] || { echo "mask get: $FILE doesn't match its fingerprint: thrown away"; exit 1; }
-tar -xzf "$WORK/$FILE" -C "$ROOT$PIECES"
-
-# Replace an older version: take away its links and its folder (your saves still have it).
-for old in "$ROOT$PIECES/$NAME"-*; do
-    [ "$old" = "$ROOT$PIECES/$FOLDER" ] || [ ! -d "$old" ] || [ "$(sed -n 's/^name: //p' "$old/piece" 2>/dev/null)" != "$NAME" ] && continue
-    o=${old##*/}
-    (cd "$old" && find . ! -type d ! -path ./piece) | sed 's|^\./||' | while read -r rel; do
-        [ "$(readlink "$ROOT/$rel" 2>/dev/null)" = "$PIECES/$o/$rel" ] && rm -f "$ROOT/$rel"; done
-    rm -rf "$old"; echo "replaced: $o"
-done
-# Link its files into place. A path another piece already owns stops it.
-(cd "$ROOT$PIECES/$FOLDER" && find . ! -type d ! -path ./piece) | sed 's|^\./||' | while read -r rel; do
-    if [ -e "$ROOT/$rel" ] || [ -L "$ROOT/$rel" ]; then echo "mask get: /$rel already belongs to another piece"; exit 1; fi
-    mkdir -p "$(dirname "$ROOT/$rel")"; ln -s "$PIECES/$FOLDER/$rel" "$ROOT/$rel"
-done
-mkdir -p "$ROOT/data/$NAME"
+mkdir -p "$WORK/x" && tar -xzf "$WORK/$FILE" -C "$WORK/x"
+place "$NAME" "$FOLDER" "$WORK/x/$FOLDER"
 echo "got: $FOLDER (its note: $PIECES/$FOLDER/piece). Not in rooms.conf? Then it's unknown: locked down."
+get_needs "$FOLDER"

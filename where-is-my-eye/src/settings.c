@@ -27,6 +27,7 @@ static void defaults(void)
     snprintf(S.initrd,  sizeof S.initrd,  "var/guix/profiles/system/initrd");
     snprintf(S.memory,  sizeof S.memory,  "2048");
     snprintf(S.display, sizeof S.display, "gtk");
+    S.append[0] = '\0';
 }
 
 /* Cut spaces off both ends of a string, in place. */
@@ -58,6 +59,7 @@ static void apply(const char *key, const char *value, int line)
         { "initrd",  S.initrd,  sizeof S.initrd  },
         { "memory",  S.memory,  sizeof S.memory  },
         { "display", S.display, sizeof S.display },
+        { "append",  S.append,  sizeof S.append  },
     };
     for (size_t i = 0; i < sizeof table / sizeof table[0]; i++) {
         if (strcmp(key, table[i].key) == 0) {

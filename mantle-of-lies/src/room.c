@@ -1,10 +1,11 @@
-/* quarantine.c: run a save in a sealed QEMU room.
+/* room.c: run a save in a sealed QEMU room (Mantle of Lies), with QEMU from the piece qemu (mask get qemu).
    The room gets a throwaway copy of the save, and only what its permissions allow.
-   When the room's window closes, the copy is deleted. With --keep, the save itself runs. */
+   When the room closes, the copy is deleted. With --keep, the save itself runs.
+   (Different from mask run: that fences one program with the kernel; a room is a whole computer.) */
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
-#include "../mask.h"
+#include "../../where-is-my-eye/src/mask.h"
 
 #define MAX_ARGS 64
 
@@ -50,13 +51,16 @@ static int share_folders(const char *folders)
 }
 
 /* The kernel's command line: the save is the root disk, shared over 9p.
-   On Guix, also which system to start (gnu.system=) and its boot script (gnu.load=). */
+   On Guix, also which system to start (gnu.system=) and its boot script (gnu.load=).
+   Then the words in mask.conf's 'append' (Golem 4: init=/init golem.room console=ttyS0). */
 static void make_append(char *append, const char *sys)
 {
     int n = snprintf(append, LINE, "%s",
                      "root=root rootfstype=9p rootflags=trans=virtio,version=9p2000.L,msize=262144 rw");
     if (sys[0])
-        snprintf(append + n, LINE - n, " gnu.system=%s gnu.load=%s/boot", sys, sys);
+        n += snprintf(append + n, LINE - n, " gnu.system=%s gnu.load=%s/boot", sys, sys);
+    if (S.append[0] && n < LINE)
+        snprintf(append + n, LINE - n, " %s", S.append);
 }
 
 /* Find one file inside the save. With -n, a pretend save has none, so show the path as written. */
@@ -120,8 +124,12 @@ int room_run(const char *name, const struct save_conf *c, int keep)
     add("qemu-system-x86_64", NULL);
     add("-name", NULL);       add("mask room: %s", name);
     add("-m", NULL);          add("%s", S.memory);
-    add("-display", NULL);    add("%s", S.display);
-    add("-vga", NULL);        add("virtio", NULL);
+    if (strcmp(S.display, "none") == 0) {
+        add("-nographic", NULL);                  /* the room's screen is this terminal */
+    } else {
+        add("-display", NULL); add("%s", S.display);
+        add("-vga", NULL);     add("virtio", NULL);
+    }
     if (access("/dev/kvm", R_OK | W_OK) == 0) {
         add("-enable-kvm", NULL);
         add("-cpu", NULL);    add("host", NULL);

@@ -32,3 +32,10 @@ are written to the refusal log (`/data/mask/refused.log`). This needs a kernel w
 ## Built (step 3)
 `mask map` shows each piece's room; `mask rooms` and `mask refused` (with `--rows` for Lantern);
 Lantern's ROOMS tab (in `planned/lantern/mask.conf`): rooms, refusals, and a button to open the rules.
+
+## Sealed rooms (src/room.c): a whole save as its own computer
+`mask room SAVE` (or `mask load SAVE` when the save is set to `load = room`) starts the save in QEMU, with the
+save's own kernel (`kernel =` in mask.conf; on Golem 4 `boot/vmlinuz`) and the save itself as its disk, over
+9p. Without `--keep` it runs on a throwaway btrfs copy, deleted when the room closes. Network, USB and shared
+folders come from the save's permissions (`mask set SAVE network on`). QEMU is the piece `qemu` (`mask get qemu`).
+`display = none` in mask.conf shows the room in the terminal; `append =` adds words to its kernel's command line.

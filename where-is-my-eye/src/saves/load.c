@@ -1,6 +1,6 @@
 /* load.c: load a save, the way its permissions say.
      direct: it boots next time the computer starts (full speed, full control).
-     room:   a sealed copy runs in QEMU now, and is deleted when closed. */
+     room:   a sealed copy runs in QEMU now (mantle-of-lies/src/room.c), and is deleted when closed. */
 #include <dirent.h>
 #include <stdio.h>
 #include <string.h>
@@ -73,7 +73,7 @@ int cmd_load(int argc, char **argv)
     conf_read(argv[1], &c);
 
     if (strcmp(c.load, "room") == 0)
-        return fail("'%s' is set to open as a room, and rooms are planned, not built yet: mask set %s load direct", argv[1], argv[1]);
+        return room_run(argv[1], &c, 0);
 
     if (is_running(path))
         return say("'%s' is already the running save", argv[1]), 0;

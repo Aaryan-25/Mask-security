@@ -15,6 +15,7 @@ static int usage(void)
          "  mask set NAME KEY VALUE                       change a permission\n"
          "  mask load NAME                                load it (it boots next)\n"
          "  mask delete NAME                              remove it\n"
+         "  mask room NAME [--keep]                       start a save as a sealed computer (QEMU: mask get qemu)\n"
          "  mask setup                                    first time: make the saves place\n"
          "\n"
          "  mask where FILE                               the map: what a file is, where it came from\n"
@@ -66,7 +67,7 @@ int main(int argc, char **argv)
         { "info",   cmd_info   }, { "set",    cmd_set    }, { "load", cmd_load },
         { "delete", cmd_delete }, { "where", cmd_where },
         { "source", cmd_source }, { "changes", cmd_changes }, 
-        { "map", cmd_map }, { "pieces", cmd_pieces }, { "breaks", cmd_breaks }, { "strays", cmd_strays }, { "run", cmd_run }, { "get", cmd_get }, { "hardware", cmd_hardware }, { "rooms", cmd_rooms }, { "refused", cmd_refused },
+        { "map", cmd_map }, { "pieces", cmd_pieces }, { "breaks", cmd_breaks }, { "strays", cmd_strays }, { "run", cmd_run }, { "get", cmd_get }, { "hardware", cmd_hardware }, { "rooms", cmd_rooms }, { "room", cmd_room }, { "refused", cmd_refused },
     };
 
     /* -n and -y can come before the command. */
