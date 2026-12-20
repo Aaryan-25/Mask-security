@@ -24,6 +24,10 @@
 #ifndef LANDLOCK_RESTRICT_SELF_LOG_NEW_EXEC_ON
 #define LANDLOCK_RESTRICT_SELF_LOG_NEW_EXEC_ON (1U << 1)
 #endif
+/* The ruleset with its network part, written here so Mask builds with older kernel headers too. */
+struct room_ruleset { unsigned long long handled_access_fs, handled_access_net, scoped; };
+#define NET_BIND_TCP    (1ULL << 0)
+#define NET_CONNECT_TCP (1ULL << 1)
 #define FILE_ONLY (LANDLOCK_ACCESS_FS_EXECUTE | LANDLOCK_ACCESS_FS_WRITE_FILE | LANDLOCK_ACCESS_FS_READ_FILE | \
                    (1ULL << 14) | (1ULL << 15))        /* truncate, ioctl on devices */
 #define READ (LANDLOCK_ACCESS_FS_EXECUTE | LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_READ_DIR)
@@ -112,10 +116,10 @@ int cmd_run(int argc, char **argv)
     if (abi >= 3) fs_all |= 1ULL << 14;                /* truncate */
     if (abi >= 5) fs_all |= 1ULL << 15;                /* ioctl on devices */
     if (!dry_run) {
-        struct landlock_ruleset_attr attr = { .handled_access_fs = fs_all };
+        struct room_ruleset attr = { .handled_access_fs = fs_all };
         if (abi >= 4 && !r.network)                    /* network off: no TCP at all */
-            attr.handled_access_net = LANDLOCK_ACCESS_NET_BIND_TCP | LANDLOCK_ACCESS_NET_CONNECT_TCP;
-        ruleset = (int)syscall(SYS_landlock_create_ruleset, &attr, abi >= 4 ? sizeof attr : 8, 0);
+            attr.handled_access_net = NET_BIND_TCP | NET_CONNECT_TCP;
+        ruleset = (int)syscall(SYS_landlock_create_ruleset, &attr, abi >= 6 ? sizeof attr : abi >= 4 ? 16 : 8, 0);
         if (ruleset < 0)
             return fail("could not build the room for %s", p.name);
     } else {
