@@ -20,6 +20,7 @@ static int usage(void)
          "  mask source FILE                              fetch the source of the program a file belongs to\n"
          "  mask changes SAVE [OTHER]                     every file made, changed, moved or deleted since SAVE\n"
          "  mask map [SAVE]                               every program in the system, biggest first\n"
+         "  mask pieces [SAVE]                            every piece of the OS, and what it is now\n"
          "\n"
          "  mask task [show]                              show Claude's task, and run it if you say y\n"
          "  mask report [FILE] | setup                    send a report to your reports repo (setup: the token)\n"
@@ -38,7 +39,7 @@ int main(int argc, char **argv)
         { "info",   cmd_info   }, { "set",    cmd_set    }, { "load", cmd_load },
         { "delete", cmd_delete }, { "room",   cmd_room   }, { "where", cmd_where },
         { "source", cmd_source }, { "changes", cmd_changes }, { "task", cmd_task },
-        { "map", cmd_map },
+        { "map", cmd_map }, { "pieces", cmd_pieces },
         { "report", cmd_report },
     };
 

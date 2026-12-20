@@ -86,6 +86,15 @@ expect "(made by Guix)"                                    env HOME="$T" ./mask 
 expect "2 programs"                                        env HOME="$T" ./mask map guixsave
 expect "lines of code: 1"                                  sh -c "rm -rf '$T/.cache/mask'; PATH='$T/bin:$PATH' HOME='$T' ./mask source '$G/usr/bin/grep'"
 
+# mask pieces: every piece of the OS from a pieces list, with what's installed for it.
+printf '# test\n## The base\nF10 | Basic commands | coreutils + bash | BusyBox | F9 | guix: grep,coreutils\nF14 | Extra memory | (missing) | zram | F2\n' > "$T/pieces.txt"
+expect "== The base"                                       env MASK_PIECES="$T/pieces.txt" ./mask pieces guixsave
+expect "now:   grep 3.11"                                  env MASK_PIECES="$T/pieces.txt" ./mask pieces guixsave
+expect "coreutils (not on this system)"                    env MASK_PIECES="$T/pieces.txt" ./mask pieces guixsave
+expect "later: BusyBox"                                    env MASK_PIECES="$T/pieces.txt" ./mask pieces guixsave
+expect "now:   (missing)"                                  env MASK_PIECES="$T/pieces.txt" ./mask pieces guixsave
+expect "no list of pieces"                                 env MASK_PIECES="$T/none" ./mask pieces guixsave
+
 # mask task and mask report, against a pretend GitHub on this computer.
 mkdir -p "$T/repo/task"
 printf 'secret-token\n' > "$T/token"

@@ -30,6 +30,7 @@ mask where FILE                               the map: what a file is and where 
 mask source FILE                              fetch the source of the Guix program it belongs to, ready to read
 mask changes SAVE [OTHER]                     every file made, changed, moved or deleted since SAVE
 mask map [SAVE]                               every program in the system, biggest first
+mask pieces [SAVE]                            every piece of the OS (golem3/pieces.txt), and what it is now
 
 mask task [show]                              show Claude's task, and run it only if you type y
 mask report [FILE] | setup                    send a report to your reports repo (setup: your GitHub token, once)

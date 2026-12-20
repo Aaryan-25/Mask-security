@@ -85,6 +85,7 @@ int cmd_where(int argc, char **argv);    /* map/where.c       */
 int cmd_source(int argc, char **argv);   /* map/source.c      */
 int cmd_changes(int argc, char **argv);  /* map/changes.c     */
 int cmd_map(int argc, char **argv);      /* map/map.c         */
+int cmd_pieces(int argc, char **argv);   /* map/map.c         */
 int cmd_task(int argc, char **argv);     /* remote/task.c     */
 int cmd_report(int argc, char **argv);   /* remote/report.c   */
 int room_run(const char *name, const struct save_conf *c, int keep);

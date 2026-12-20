@@ -105,14 +105,13 @@ static int biggest_first(const void *a, const void *b)
     return (x < y) - (x > y);
 }
 
-int cmd_map(int argc, char **argv)
+/* Gather every program: of a save (SAVE given) or of the running system. Returns 0 when there's a store. */
+static int collect(const char *save)
 {
-    char root[PATH] = "", size[16];
-    long long total = 0, lines_total = 0;
-    int counted = 0, shut = 0;
-
-    if (argc > 1) {                                    /* a save */
-        if (save_find(argv[1], root, "mask map [SAVE]"))
+    static char root[PATH];
+    count = 0, other_bytes = other_items = 0;
+    if (save) {                                        /* a save */
+        if (save_find(save, root, "mask map [SAVE]"))
             return 1;
         prefix = root;
         every_item(root);
@@ -126,7 +125,17 @@ int cmd_map(int argc, char **argv)
     }
     if (count == 0 && other_items == 0)
         return fail("no Guix store here (/gnu/store): the map needs Guix");
+    return 0;
+}
 
+int cmd_map(int argc, char **argv)
+{
+    char size[16];
+    long long total = 0, lines_total = 0;
+    int counted = 0, shut = 0;
+
+    if (collect(argc > 1 ? argv[1] : NULL))
+        return 1;
     qsort(progs, count, sizeof *progs, biggest_first);
     printf("%9s  %-28s %-14s %s\n", "size", "program", "version", "lines of code");
     for (int i = 0; i < count; i++) {
@@ -146,5 +155,62 @@ int cmd_map(int argc, char **argv)
     human(size, total + other_bytes);
     printf("\n%d programs, %s in all; %d closed. Lines counted for %d (%lld lines): "
            "mask source on a file of a program counts its lines.\n", count, size, shut, counted, lines_total);
+    return 0;
+}
+
+/* ---- mask pieces [SAVE]: every piece of the OS (pieces.txt), with what is installed for it now ----
+   pieces.txt lines:  id | what it does | now | later | needs | guix: name,name
+   For each piece, the Guix programs behind it are found on this system (or the save): version and size.
+   So every pre-made piece is on the map, and the "later" column says what it can be swapped for. */
+static void show_piece(char *line)
+{
+    char *field[8] = { 0 }, *guix = NULL, size[16];
+    int n = 0, found = 0;
+
+    for (char *f = strtok(line, "|"); f && n < 8; f = strtok(NULL, "|")) {
+        while (*f == ' ') f++;
+        char *e = f + strlen(f);
+        while (e > f && (e[-1] == ' ' || e[-1] == '\n')) *--e = '\0';
+        if (!strncmp(f, "guix: ", 6)) guix = f + 6; else field[n++] = f;
+    }
+    if (n < 4)
+        return;
+    printf("%-4s %s\n", field[0], field[1]);
+    if (guix) {
+        printf("       now:   ");
+        for (char *g = strtok(guix, ","); g; g = strtok(NULL, ",")) {
+            int here = 0;
+            for (int i = 0; i < count; i++)
+                if (!strcmp(progs[i].name, g)) {
+                    human(size, progs[i].bytes);
+                    printf("%s%s %s (%s)", found++ ? ", " : "", g, progs[i].version, size);
+                    here = 1;
+                    break;
+                }
+            if (!here) printf("%s%s (not on this system)", found++ ? ", " : "", g);
+        }
+        printf("\n");
+    } else {
+        printf("       now:   %s\n", field[2]);
+    }
+    printf("       later: %s\n", field[3]);
+}
+
+int cmd_pieces(int argc, char **argv)
+{
+    const char *file = getenv("MASK_PIECES") ? getenv("MASK_PIECES") : "/etc/golem/pieces.txt";
+    char line[LINE];
+    FILE *f;
+
+    if (collect(argc > 1 ? argv[1] : NULL))
+        return 1;
+    if (!(f = fopen(file, "r")))
+        return fail("no list of pieces at %s", file);
+    while (fgets(line, sizeof line, f)) {
+        if (!strncmp(line, "## ", 3)) printf("\n== %s", line + 3);
+        else if (line[0] != '#' && strstr(line, " | ")) show_piece(line);
+    }
+    fclose(f);
+    printf("\nSee one: mask where FILE, mask source FILE. Swap one: change it in /etc/config.scm, then reconfigure.\n");
     return 0;
 }
