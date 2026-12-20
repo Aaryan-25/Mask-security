@@ -21,6 +21,7 @@ Each lives in its own place:
 | Carapace Scavenger: tasks from Claude (only after your y), reports, carapace-update | github.com/Aaryan-25/Carapace-Scavenger |
 | Needle's map extension: the map panel and the coloured folder tree | github.com/Aaryan-25/needle-terminal, `extensions/map/` |
 | Mask's page for Lantern: the SAVES tab and F5/F9 keys | here, `planned/lantern/mask.conf` |
+| Build from source (planned): fetch each piece's code from its own home (GitHub and so on), build it with our own compiler, put it in its folder with its note. Today this is done on GitHub by `golem/scratch/make.sh`, with a borrowed compiler (the seed) | golem repo, `scratch/` (for now) |
 | Diagnostics | to be defined |
 
 ## Folders here
