@@ -65,6 +65,7 @@ static void log_refusals(const char *name, pid_t pid)
 
     if (fd < 0)
         return;
+    usleep(400000);                                   /* the kernel writes its notes a moment later */
     snprintf(want, sizeof want, " pid=%d ", (int)pid);
     strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", localtime(&now));
     while ((len = read(fd, rec, sizeof rec - 1)) > 0 || (len < 0 && errno == EPIPE)) {
