@@ -163,6 +163,10 @@ if gcc -static -o "$R/pieces/tryit-1/bin/try" "$T/try.c" 2>/dev/null; then
     printf '[piece tryit] type = program shared = yes\n' >> "$R/rooms.conf"
     expect "x ok"                            ./mask run "$R/bin/try" "$R/shared/documents/x" w
     expect "isn't a program from our pieces" ./mask run /bin/sh
+    mkdir -p "$R/rooms"; ln -sf "$PWD/mask" "$R/rooms/try"
+    expect "notes2 ok"                       sh -c "MASK_CONF='$R/mask.conf' '$R/rooms/try' '$R/data/tryit/notes2' w"
+    expect "outside refused"                 sh -c "MASK_CONF='$R/mask.conf' '$R/rooms/try' '$R/etc/outside' w"
+    expect "notes3 ok"                       ./mask run try "$R/data/tryit/notes3" w
     expect "tryit                program: network off, usb off, shared yes" ./mask rooms
     expect "show|tryit|program: network off" ./mask rooms --rows
     rm -f "$R/data/refused.log"

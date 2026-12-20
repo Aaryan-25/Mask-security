@@ -9,6 +9,7 @@
 #define _GNU_SOURCE                      /* O_PATH */
 #include <errno.h>
 #include <fcntl.h>
+#include <glob.h>
 #include <linux/landlock.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -115,7 +116,16 @@ int cmd_run(int argc, char **argv)
 
     if (argc < 2)
         return fail("which program? (mask run PROGRAM [ARGS])");
-    snprintf(bin, sizeof bin, strchr(argv[1], '/') ? "%s" : "/bin/%s", argv[1]);
+    snprintf(bin, sizeof bin, "%s", argv[1]);
+    if (!strchr(argv[1], '/')) {                       /* a name: the piece that has bin/NAME */
+        glob_t g;
+        snprintf(path, sizeof path, "%s/*/bin/%s", S.pieces, argv[1]);
+        if (glob(path, 0, NULL, &g) == 0 && g.gl_pathc)
+            snprintf(bin, sizeof bin, "%s", g.gl_pathv[0]);
+        else
+            snprintf(bin, sizeof bin, "/bin/%s", argv[1]);
+        globfree(&g);
+    }
     if (place_find(bin, &p) || !p.ours)
         return fail("%s isn't a program from our pieces, so it has no room", argv[1]);
     note_read("", strrchr(p.item, '/') + 1, &n);
@@ -159,6 +169,8 @@ int cmd_run(int argc, char **argv)
     if (r.usb) allow("/dev/bus/usb", fs_all | READ, "(usb)");
     allow("/run/resolv.conf", READ, NULL);
     allow("/proc", READ, NULL);
+    allow("/sys", READ, NULL);                         /* the device list (Wi-Fi needs it) */
+    allow("/dev/rfkill", fs_all | READ, NULL);
     const char *dev[] = { "/dev/null", "/dev/zero", "/dev/urandom", "/dev/random", "/dev/tty", "/dev/pts" };
     for (size_t i = 0; i < sizeof dev / sizeof dev[0]; i++)
         allow(dev[i], i < 4 && i > 0 ? READ : fs_all | READ, NULL);

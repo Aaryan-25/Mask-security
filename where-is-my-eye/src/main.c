@@ -1,5 +1,6 @@
 /* main.c: read the command and hand it to the file that does that job. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include "mask.h"
@@ -49,6 +50,17 @@ static int cmd_hardware(int argc, char **argv) { (void)argc; return simple_trick
 
 int main(int argc, char **argv)
 {
+    /* Started under a program's name (a link in /rooms): run that program in its room. */
+    const char *me = strrchr(argv[0], '/') ? strrchr(argv[0], '/') + 1 : argv[0];
+    if (strcmp(me, "mask") && strncmp(me, "mask-", 5)) {
+        static char bin[PATH];
+        char **run_argv = calloc(argc + 2, sizeof *run_argv);
+        settings_load();
+        snprintf(bin, sizeof bin, "%s", me);
+        run_argv[0] = "run", run_argv[1] = bin;
+        for (int i = 1; i < argc; i++) run_argv[i + 1] = argv[i];
+        return cmd_run(argc + 1, run_argv);
+    }
     struct { const char *name; int (*fn)(int, char **); } commands[] = {
         { "setup",  cmd_setup  }, { "save",   cmd_save   }, { "list", cmd_list },
         { "info",   cmd_info   }, { "set",    cmd_set    }, { "load", cmd_load },
