@@ -13,6 +13,7 @@ mask: $(SRC) src/mask.h
 
 install: mask
 	install -Dm755 mask $(DESTDIR)$(PREFIX)/bin/mask
+	install -Dm755 ../simple-trick/mask-get $(DESTDIR)$(PREFIX)/bin/mask-get
 	[ -e $(DESTDIR)/etc/mask.conf ] || install -Dm644 mask.conf $(DESTDIR)/etc/mask.conf
 
 test: mask

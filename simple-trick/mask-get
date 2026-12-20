@@ -1,0 +1,53 @@
+#!/bin/sh
+# mask-get (mask get): Simple Trick: get a piece, built on GitHub, and put it in its folder.
+#   mask get NAME          download NAME's newest build, check its fingerprint, unpack it into /pieces/NAME-VERSION,
+#                          link its files into place, make /data/NAME. An older version of it is replaced.
+#   mask get NAME --here   build it on this computer instead (needs the compiler piece: not on the system yet)
+#   mask get --rows        the pieces on this system (/etc/mask/pieces.conf), as Lantern rows
+# Where builds come from: the newest "scratch" release of Aaryan-25/golem (tests set GOLEM_RELEASES).
+# A piece that isn't in rooms.conf is "unknown": locked down until you allow more.
+set -eu
+LIST=${GOLEM_RELEASES:-https://api.github.com/repos/Aaryan-25/golem/releases?per_page=30}
+PIECES=${MASK_PIECES_DIR:-/pieces}; ROOT=${MASK_ROOT:-}; CONF=$ROOT/etc/mask/pieces.conf
+
+if [ "${1:-}" = --rows ]; then
+    [ -f "$CONF" ] || { echo "show|no pieces.conf||"; exit 0; }
+    grep -v '^#' "$CONF" | while read -r name version folder built source; do
+        [ -n "$name" ] && echo "show|$name|$version (built on $built)||$source"; done
+    exit 0
+fi
+NAME=${1:?which piece? (mask get NAME)}
+[ "${2:-}" = --here ] && { echo "mask get: building here needs the compiler piece, which isn't on this system yet"; exit 1; }
+WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
+
+curl -fsSL "$LIST" -o "$WORK/list.json" || { echo "mask get: couldn't reach GitHub"; exit 1; }
+URL=$(tr ',{}' '\n\n\n' < "$WORK/list.json" | awk -F'"' '
+    $2 == "tag_name" && $4 ~ /^scratch-/ && !tag { tag = $4 }
+    tag && $2 == "browser_download_url" && $4 ~ /\/pieces\.sums$/ { print $4; exit }')
+[ -n "$URL" ] || { echo "mask get: no release with pieces found"; exit 1; }
+curl -fsSL "$URL" -o "$WORK/sums"                  # lines: sha256  NAME-VERSION.tar.gz
+LINE=$(grep -E "  $NAME-[^ ]+\.tar\.gz$" "$WORK/sums" | head -1)
+[ -n "$LINE" ] || { echo "mask get: there's no piece called $NAME in the newest build"; exit 1; }
+SUM=${LINE%% *}; FILE=${LINE##* }; FOLDER=${FILE%.tar.gz}
+[ -d "$ROOT$PIECES/$FOLDER" ] && { echo "already here: $FOLDER"; exit 0; }
+
+echo "getting $FOLDER …"
+curl -fsSL "${URL%/pieces.sums}/$FILE" -o "$WORK/$FILE"
+[ "$(sha256sum "$WORK/$FILE" | cut -d' ' -f1)" = "$SUM" ] || { echo "mask get: $FILE doesn't match its fingerprint: thrown away"; exit 1; }
+tar -xzf "$WORK/$FILE" -C "$ROOT$PIECES"
+
+# Replace an older version: take away its links and its folder (your saves still have it).
+for old in "$ROOT$PIECES/$NAME"-*; do
+    [ "$old" = "$ROOT$PIECES/$FOLDER" ] || [ ! -d "$old" ] || [ "$(sed -n 's/^name: //p' "$old/piece" 2>/dev/null)" != "$NAME" ] && continue
+    o=${old##*/}
+    (cd "$old" && find . ! -type d ! -path ./piece) | sed 's|^\./||' | while read -r rel; do
+        [ "$(readlink "$ROOT/$rel" 2>/dev/null)" = "$PIECES/$o/$rel" ] && rm -f "$ROOT/$rel"; done
+    rm -rf "$old"; echo "replaced: $o"
+done
+# Link its files into place. A path another piece already owns stops it.
+(cd "$ROOT$PIECES/$FOLDER" && find . ! -type d ! -path ./piece) | sed 's|^\./||' | while read -r rel; do
+    if [ -e "$ROOT/$rel" ] || [ -L "$ROOT/$rel" ]; then echo "mask get: /$rel already belongs to another piece"; exit 1; fi
+    mkdir -p "$(dirname "$ROOT/$rel")"; ln -s "$PIECES/$FOLDER/$rel" "$ROOT/$rel"
+done
+mkdir -p "$ROOT/data/$NAME"
+echo "got: $FOLDER (its note: $PIECES/$FOLDER/piece). Not in rooms.conf? Then it's unknown: locked down."

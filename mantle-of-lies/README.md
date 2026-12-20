@@ -29,5 +29,6 @@ Everything else is refused by the kernel. After the program ends, the kernel's n
 are written to the refusal log (`/data/mask/refused.log`). This needs a kernel with Landlock and audit
 (`audit=1` at start-up). Admin pieces run as they are. `mask -n run PROGRAM` shows the room without running it.
 
-## Next
-- step 3: rooms on the map, and Lantern pages for the rules and the refusals
+## Built (step 3)
+`mask map` shows each piece's room; `mask rooms` and `mask refused` (with `--rows` for Lantern);
+Lantern's ROOMS tab (in `planned/lantern/mask.conf`): rooms, refusals, and a button to open the rules.

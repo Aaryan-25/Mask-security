@@ -172,6 +172,13 @@ static void glue(const struct note *n, void *data)
     printf("  %s%s%s\n", n->folder, n->what[0] ? ": " : "", n->what);
     if (!n->version[0] && !n->what[0] && !n->needs[0])
         printf("      (no note: this piece isn't fully on the map)\n");
+    {
+        struct room r;
+        char words[LINE];
+        room_of(n->name, &r);
+        room_words(&r, words, sizeof words);
+        printf("      %-12s%s\n", "room:", words);
+    }
     link_list("needs:", n->needs, 1);                  /* while running: must be here */
     link_list("built with:", n->built_with, 0);        /* baked inside it while building */
 }

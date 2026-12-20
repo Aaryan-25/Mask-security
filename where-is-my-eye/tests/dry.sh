@@ -127,6 +127,7 @@ printf '[shared]\nfolders = documents downloads\n[running]\nplaces = /run /tmp\n
 ln -s /pieces/mask-1/etc/mask/rooms.conf "$O/etc/mask/rooms.conf"
 expect "== program"                          ./mask map ours
 expect "== admin"                            ./mask map ours
+expect "room:       program: network on"      ./mask map ours
 expect "== unknown (not in rooms.conf: locked down)" ./mask map ours
 expect "curl                         8.17.0" sh -c "./mask map ours | sed -n '/== program/,/==/p'"
 expect "busybox"                             sh -c "./mask map ours | sed -n '/== unknown/,/How they/p'"
@@ -162,10 +163,38 @@ if gcc -static -o "$R/pieces/tryit-1/bin/try" "$T/try.c" 2>/dev/null; then
     printf '[piece tryit] type = program shared = yes\n' >> "$R/rooms.conf"
     expect "x ok"                            ./mask run "$R/bin/try" "$R/shared/documents/x" w
     expect "isn't a program from our pieces" ./mask run /bin/sh
+    expect "tryit                program: network off, usb off, shared yes" ./mask rooms
+    expect "show|tryit|program: network off" ./mask rooms --rows
+    rm -f "$R/data/refused.log"
+    expect "nothing refused yet"             ./mask refused
+    echo "2026-12-20 17:00:00 tryit refused: fs.make_reg path=/etc/x" >> "$R/data/refused.log"
+    expect "show|2026-12-20 17:00:00 tryit|fs.make_reg path=/etc/x" ./mask refused --rows
     export MASK_CONF="$T/mask.conf"
 else
     echo "(no static C compiler here: room tests skipped)"
 fi
+
+# Simple Trick: mask get NAME, from a pretend release (file:// addresses).
+G4="$T/g4"; mkdir -p "$G4/rel" "$G4/sys/pieces/hello-1/bin" "$G4/sys/bin" "$G4/sys/etc/mask" "$G4/build/hello-2/bin"
+echo old > "$G4/sys/pieces/hello-1/bin/hello"; ln -s /pieces/hello-1/bin/hello "$G4/sys/bin/hello"
+printf 'name: hello\nversion: 1\n' > "$G4/sys/pieces/hello-1/piece"
+echo new > "$G4/build/hello-2/bin/hello"; printf 'name: hello\nversion: 2\n' > "$G4/build/hello-2/piece"
+tar -czf "$G4/rel/hello-2.tar.gz" -C "$G4/build" hello-2
+(cd "$G4/rel" && sha256sum hello-2.tar.gz) > "$G4/rel/pieces.sums"
+printf '[{"tag_name":"scratch-9","assets":[{"browser_download_url":"file://%s/rel/pieces.sums"}]}]\n' "$G4" > "$G4/list.json"
+printf 'hello 2 hello-2 github https://example.org/hello\n' > "$G4/sys/etc/mask/pieces.conf"
+export GOLEM_RELEASES="file://$G4/list.json" MASK_ROOT="$G4/sys" PATH="$PWD/../simple-trick:$PATH"
+expect "got: hello-2"                        ./mask get hello
+expect "/pieces/hello-2/bin/hello"           readlink "$G4/sys/bin/hello"
+expect "new"                                 sh -c "cat '$G4/sys/pieces/hello-2/bin/hello'"
+expect "No such file"                        ls "$G4/sys/pieces/hello-1"
+expect "already here: hello-2"               ./mask get hello
+expect "no piece called nope"                ./mask get nope
+expect "needs the compiler piece"            ./mask get hello --here
+expect "show|hello|2 (built on github)"      ./mask get --rows
+echo tampered >> "$G4/rel/hello-2.tar.gz"; rm -rf "$G4/sys/pieces/hello-2"
+expect "doesn't match its fingerprint"       ./mask get hello
+unset GOLEM_RELEASES MASK_ROOT
 
 expect "no command called"                       ./mask -n fly
 
