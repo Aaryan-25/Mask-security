@@ -2,12 +2,18 @@
      from Guix   -> which program and version, how to see its recipe, how to get its source
      from you    -> text you can read, a program with no recipe (closed), or other data
    Lines are  key: value , so people and programs (like Needle's map extension) can both read them. */
+// HOW THIS FILE FITS IN: "mask where FILE". Uses place_find (place.c) to learn where the file really is and
+// who owns it, then note_read (pieces.c) for our own pieces, and prints "key: value" lines.
+// Needle's map extension reads these lines, so renaming a key here would break it.
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
 #include "../mask.h"
 
 /* What kind of file: folder, program (ELF), text, or data. Looks at the first bytes only. */
+// kind_of(): order of checks: missing? a folder? can it be opened? Then read up to 512 bytes:
+// starts with the 4 bytes "\177ELF" means a program (Linux programs all start like that);
+// any zero byte means data (text never has zero bytes); otherwise text.
 static const char *kind_of(const char *host)
 {
     unsigned char head[512];
@@ -32,6 +38,11 @@ static const char *kind_of(const char *host)
     return "text";
 }
 
+// cmd_where(): find the file, work out its kind, print the common lines, then ONE of four groups:
+// 1. one of our pieces (p.ours) -> everything its note says, and how to see what breaks;
+// 2. a Guix program with a name -> program, version, recipe, source;
+// 3. in the Guix store but no program name (profiles, settings) -> just the item;
+// 4. outside both -> "your files"; a program here with no recipe is called closed / unknown origin.
 int cmd_where(int argc, char **argv)
 {
     struct place p;
@@ -46,6 +57,7 @@ int cmd_where(int argc, char **argv)
     printf("file: %s\n", argv[1]);
     if (p.save[0])
         printf("save: %s\n", p.save);
+    // Only print "really:" when the real path differs from what was typed (it went through a link, or a save).
     if (strcmp(p.guest, argv[1]) != 0)
         printf("really: %s\n", p.guest);
     printf("kind: %s\n", kind);
@@ -58,6 +70,7 @@ int cmd_where(int argc, char **argv)
             save_path(root, p.save);
         printf("from: our pieces\n");
         printf("piece: %s\n", folder);
+        // If the piece's note is missing, say so and stop there: without the note we know nothing more.
         if (note_read(root, folder, &n) != 0) {
             printf("note: missing (%s/piece): this piece isn't fully on the map\n", p.item);
             return 0;

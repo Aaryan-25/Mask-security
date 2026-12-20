@@ -3,11 +3,18 @@
      [type program]   room = yes   network = no   usb = no   shared = no
      [piece curl]     type = program   network = yes
    room_of("curl") gives curl's room: its type's defaults with curl's own changes on top. */
+// HOW THIS FILE FITS IN: Mantle of Lies' rule reader. rooms_load() reads rooms.conf once into the list e[];
+// room_of() answers "what may this piece do?". Used by mask run (run.c), mask rooms/refused (show.c),
+// mask map (map.c, to group by type) and mask strays (strays.c, for the shared and running places).
+// It's built into the same mask program (see where-is-my-eye/Makefile), so it includes mask.h from there.
 #include <stdio.h>
 #include <string.h>
 #include "../../where-is-my-eye/src/mask.h"
 
 #define MAX 256
+// Each [type X] or [piece X] line becomes one entry: kind ("type"/"piece"), its name, its switches,
+// and (for pieces) which type it belongs to. At most 256 entries; more are ignored.
+// The three lists below start with built-in defaults, used when rooms.conf doesn't set them.
 static struct entry { char kind[8], name[LINE]; struct room r; char type[LINE]; } e[MAX];
 static int n;
 static char shared_list[LINE] = "documents downloads pictures", running_list[LINE] = "/dev /proc /sys /run /tmp";
@@ -17,6 +24,8 @@ static char refused_log[PATH] = "/data/mask/refused.log";
 enum { ROOM = 1, NETWORK = 2, USB = 4, SHARED = 8, READONLY = 16 };
 
 /* key = value: a switch (yes/no) or the type. */
+// set(): "yes" or "on" means on; any other word means off. Besides storing the switch, it marks it in
+// "set" (with |=, "add this flag") so later we know this line really named it.
 static void set(struct entry *x, const char *key, const char *value)
 {
     int on = !strcmp(value, "yes") || !strcmp(value, "on");
@@ -30,6 +39,8 @@ static void set(struct entry *x, const char *key, const char *value)
 }
 
 /* Lay the switches FROM set on top of R. */
+// apply(): copy only the switches FROM actually named. This is what lets a piece line say just
+// "network = yes" and keep everything else from its type.
 static void apply(struct room *r, const struct room *from)
 {
     if (from->set & ROOM)     r->room = from->room;
@@ -40,6 +51,14 @@ static void apply(struct room *r, const struct room *from)
 }
 
 /* Read ROOT + S.rooms. Returns 0 even when there's no file: then everything is "unknown". */
+// rooms_load(): order:
+// 1. find the file: for a save, follow S.rooms inside the save (it's often a link into a piece);
+// for the running system, just ROOT + S.rooms.
+// 2. no file: return with zero entries, so every piece is "unknown" (locked down).
+// 3. for every line: cut notes after '#'. A "[...]" starts a new section. [type X] / [piece X] make a new entry
+// and the rest of the same line can hold its switches. [shared], [running], [log] have no entry: their
+// "key = value" line sets that list (the key's own word doesn't matter).
+// 4. for entry lines: split into words and look for the pattern  word = word  to call set().
 int rooms_load(const char *root)
 {
     char path[PATH], line[LINE], section[LINE] = "", *w[64];
@@ -93,6 +112,8 @@ int rooms_load(const char *root)
     return 0;
 }
 
+// find(): search from the END of the list, so if a piece is listed twice the last line wins
+// (the tests use this to add an exception at the end of the file).
 static struct entry *find(const char *kind, const char *name)
 {
     for (int i = n - 1; i >= 0; i--)                  /* the last line about it wins */
@@ -102,6 +123,11 @@ static struct entry *find(const char *kind, const char *name)
 }
 
 /* PIECE's room: its type's switches, then the piece's own. Not listed: "unknown", locked down. */
+// room_of(): order of layers, each on top of the last:
+// 1. the safe start: in a room, everything off;
+// 2. the piece's type's switches (if the piece isn't listed, or its type has no [type] line: "unknown");
+// 3. the piece's own switches.
+// So forgetting a piece in rooms.conf can only make it MORE locked down, never less.
 void room_of(const char *piece, struct room *r)
 {
     struct entry *p = find("piece", piece), *t;
@@ -117,6 +143,8 @@ void room_of(const char *piece, struct room *r)
 }
 
 /* The types in the order rooms.conf gives them, then "unknown" if it wasn't there. */
+// rooms_types(): list the types in file order (for mask map's sections); "unknown" is added at the end
+// if the file didn't have it, so unlisted pieces always have a section.
 int rooms_types(char names[][32], int max)
 {
     int k = 0, unknown = 0;

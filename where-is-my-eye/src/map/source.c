@@ -2,6 +2,9 @@
    Our own pieces: from the address in the piece's note. Guix programs: asked from Guix.
    Asks Guix for that exact version's source; a packed source is unpacked once into
    ~/.cache/mask/source/NAME-VERSION. The last line printed is the folder (Needle opens it). */
+// HOW THIS FILE FITS IN: "mask source FILE". place_find (place.c) says who owns the file; then either
+// source_ours (our pieces: the note's address) or Guix ("guix build --source"). Downloads go to
+// ~/.cache/mask/source/. It also counts lines of code; map.c reads those counts through lines_known().
 #include <ftw.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,6 +14,9 @@
 
 /* ---- lines of code: counted once, kept in ~/.cache/mask/lines/NAME-VERSION ---- */
 static long long counted;
+// count_file(): called by nftw for every entry. Only plain files (FTW_F) are opened. Read 64 KB at a time,
+// counting newline letters; a zero byte means it isn't text (a picture, an archive), so that file
+// doesn't count at all. The total goes into "counted".
 static int count_file(const char *path, const struct stat *st, int kind, struct FTW *ftw)
 {
     char buf[65536];
@@ -32,12 +38,15 @@ static int count_file(const char *path, const struct stat *st, int kind, struct 
     return 0;
 }
 
+// cache_path(): where a program's line count is kept: ~/.cache/mask/lines/NAME-VERSION
+// (or /tmp/... if HOME isn't set). One small file holding one number.
 static void cache_path(char *out, const char *name, const char *version)
 {
     const char *home = getenv("HOME");
     snprintf(out, PATH, "%s/.cache/mask/lines/%s%s%s", home ? home : "/tmp", name, version[0] ? "-" : "", version);
 }
 
+// lines_known(): read that number back; -1 means "never counted" (map.c then shows "-").
 long long lines_known(const char *name, const char *version)
 {
     char path[PATH];
@@ -51,6 +60,7 @@ long long lines_known(const char *name, const char *version)
     return n;
 }
 
+// count_lines(): count every file under FOLDER, make the cache folder, write the number, and print it.
 static void count_lines(const char *folder, const char *name, const char *version)
 {
     char path[PATH], dir[PATH];
@@ -67,6 +77,15 @@ static void count_lines(const char *folder, const char *name, const char *versio
 
 /* Our own pieces: the note says where the source is. A git address is cloned; anything else is
    downloaded, its fingerprint checked (a mismatch is thrown away), and unpacked. */
+// source_ours(): order:
+// 1. read the piece's note; without a "source:" line there's nothing to fetch.
+// 2. if the cache folder already exists, skip fetching (it's only fetched once).
+// 3. a git source (fingerprint "git HASH", ".git" or github.com in the address): git clone, then check out
+// exactly that commit if the note gives one.
+// 4. anything else: download with curl; if the fingerprint is "sha256 ...", compare the download's
+// sha256 with it and throw both away if they differ; then unpack with tar.
+// If the fingerprint is missing or another kind, the download is NOT checked.
+// 5. count its lines if not counted yet, and print the folder last (Needle opens that last line).
 static int source_ours(const struct place *p, const char *home)
 {
     char root[PATH] = "", dest[PATH], file[PATH], sum[LINE];
@@ -107,6 +126,9 @@ static int source_ours(const struct place *p, const char *home)
     return 0;
 }
 
+// cmd_source(): our pieces go to source_ours(). A file with no Guix program name has no source to fetch.
+// For Guix: ask for NAME@VERSION (that exact version); the first line guix prints is the source's path.
+// A folder is used as it is; a packed file is unpacked once into the cache. Then count lines and print the folder.
 int cmd_source(int argc, char **argv)
 {
     char want[LINE], got[PATH], dest[PATH], *line;

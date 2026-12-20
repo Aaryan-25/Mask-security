@@ -1,8 +1,14 @@
 #!/bin/sh
 # dry.sh: tries every command in -n mode (shows what would run, changes nothing).
 # Uses a pretend saves folder in /tmp, so it's safe on any computer.
+# HOW THIS FILE FITS IN: "make test" runs this. It builds pretend saves and pretend systems in a temporary
+# folder and checks each mask command's output. With -n, commands that would change a disk only print.
+# Some later parts (mask run, mask get, mask hardware) really run, but only on files inside the temp folder.
+# The order matters: later sections reuse folders and files made by earlier ones.
 set -u
 cd "$(dirname "$0")/.."
+# T is the temporary folder; "trap ... EXIT" removes it when the test ends, pass or fail.
+# The pretend mask.conf points the saves folder into T, and MASK_CONF tells mask to read it.
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 mkdir "$T/saves" "$T/saves/homework" "$T/saves/mainframe" "$T/share"
@@ -12,6 +18,8 @@ export MASK_CONF="$T/mask.conf"
 
 passed=0; failed=0
 # expect WHAT COMMAND...: the command's output must contain WHAT.
+# expect(): run the command, keep everything it printed (errors too: 2>&1), and look for WANT in it
+# (grep -F = plain text, not a pattern). Found: count a pass. Not found: count a fail and show both.
 expect() {
     want=$1; shift
     out=$("$@" 2>&1)
@@ -19,6 +27,7 @@ expect() {
     else failed=$((failed + 1)); printf 'FAILED: %s\n  wanted: %s\n  got: %s\n' "$*" "$want" "$out"; fi
 }
 
+# ---- Saves: setup, save, list, info, set, delete, load, room (all with -n). ----
 expect "btrfs quota enable"                      ./mask -n setup
 expect "btrfs subvolume snapshot / $T/saves/test" ./mask -n save test
 expect "btrfs qgroup limit 20G"                  ./mask -n save test --size 20G
@@ -40,6 +49,7 @@ expect "mount_tag=share0"                        ./mask -n load homework
 expect "its copy is deleted"                     ./mask -n room homework
 expect "user,model=virtio-net-pci"               sh -c "printf 'network = on\n' > '$T/saves/mainframe.conf'; ./mask -n room mainframe --keep"
 # A pretend Guix save: its kernel sits behind links into the save's own /gnu/store.
+# ---- A pretend Guix save, to check that links are followed INSIDE the save (inside.c, room.c). ----
 G="$T/saves/guixsave"
 mkdir -p "$G/var/guix/profiles" "$G/gnu/store/abc-system" "$G/gnu/store/xyz-linux/" "$G/gnu/store/def-initrd"
 touch "$G/gnu/store/xyz-linux/bzImage" "$G/gnu/store/def-initrd/initrd.cpio.gz"
@@ -52,6 +62,7 @@ expect "gnu.system=/gnu/store/abc-system gnu.load=/gnu/store/abc-system/boot" ./
 expect "-nographic"                              sh -c "printf 'display = none\nappend = golem.room\n' >> '$T/mask.conf'; ./mask -n room guixsave --keep"
 expect "golem.room"                              ./mask -n room guixsave --keep
 # The map: a Guix program in a save, found through a link into the save's own store.
+# ---- mask where: H is a pretend 32-letter Guix hash. ----
 H=0123456789abcdfghijklmnpqrsvwxyz
 mkdir -p "$G/gnu/store/$H-grep-3.11/bin" "$G/usr/bin"
 printf '\177ELF pretend program' > "$G/gnu/store/$H-grep-3.11/bin/grep"
@@ -67,6 +78,7 @@ expect "closed / unknown origin"                           ./mask where /bin/sh
 expect "nothing at"                                        ./mask where "$T/nope"
 
 # mask source: a pretend guix that answers with a packed source; mask unpacks it once.
+# ---- mask source: a pretend "guix" program (in T/bin, put first on PATH) answers with a packed source. ----
 mkdir -p "$T/bin" "$T/src/grep-3.11"
 printf 'int main(void) { return 0; }\n' > "$T/src/grep-3.11/grep.c"
 tar -czf "$T/grep-3.11.tar.gz" -C "$T/src" grep-3.11
@@ -94,6 +106,7 @@ expect "now:   (missing)"                                  env MASK_PIECES="$T/p
 expect "no list of pieces"                                 env MASK_PIECES="$T/none" ./mask pieces guixsave
 
 # Our own map (no Guix): each piece in /pieces/NAME-VERSION/ with a note; /bin links point into it.
+# ---- Our own map: a save with /pieces folders and notes, no Guix. ----
 O="$T/saves/ours"
 mkdir -p "$O/bin" "$O/pieces/busybox-1.37.0/bin" "$O/pieces/curl-8.17.0/bin" "$T/src/curl-8.17.0"
 printf 'int main(void) { return 0; }\n' > "$T/src/curl-8.17.0/curl.c"
@@ -148,6 +161,8 @@ expect "4 file(s) off the map"               ./mask strays ours
 expect "no pieces on the map"                ./mask strays homework
 
 # Mantle of Lies step 2: mask run, a program in its room (the kernel's Landlock fence).
+# ---- mask run: a tiny C program "try" opens a file (to write, if a 3rd word is given) and says ok or refused.
+# These tests really build Landlock fences, so they need gcc and a kernel with Landlock.
 R="$T/roomtest"
 mkdir -p "$R/pieces/tryit-1/bin" "$R/pieces/helper-1" "$R/bin" "$R/data" "$R/shared/documents" "$R/etc"
 printf '#include <stdio.h>\nint main(int c, char **v) { FILE *f = fopen(v[1], c > 2 ? "w" : "r"); printf("%%s %%s\\n", v[1], f ? "ok" : "refused"); return !f; }\n' > "$T/try.c"
@@ -185,6 +200,7 @@ else
 fi
 
 # Simple Trick: mask get NAME, from a pretend release (file:// addresses).
+# ---- mask get: a pretend release (file:// addresses), a pretend system in G4/sys with hello-1 installed.
 G4="$T/g4"; mkdir -p "$G4/rel" "$G4/sys/pieces/hello-1/bin" "$G4/sys/bin" "$G4/sys/etc/mask" "$G4/build/hello-2/bin"
 echo old > "$G4/sys/pieces/hello-1/bin/hello"; ln -s /pieces/hello-1/bin/hello "$G4/sys/bin/hello"
 printf 'name: hello\nversion: 1\n' > "$G4/sys/pieces/hello-1/piece"
@@ -207,6 +223,7 @@ expect "doesn't match its fingerprint"       ./mask get hello
 unset GOLEM_RELEASES MASK_ROOT
 
 # Simple Trick: mask hardware, on a pretend /sys and kernel log.
+# ---- mask hardware: a pretend /sys with two PCI devices (one with a driver) and one USB webcam.
 H="$T/hw"; mkdir -p "$H/sys/bus/pci/devices/0000:00:02.0" "$H/sys/bus/pci/devices/0000:01:00.0" "$H/sys/bus/usb/devices/1-1" "$H/sys/bus/pci/drivers/i915"
 printf '0x030000\n' > "$H/sys/bus/pci/devices/0000:00:02.0/class"; printf '0x8086\n' > "$H/sys/bus/pci/devices/0000:00:02.0/vendor"; printf '0x5a85\n' > "$H/sys/bus/pci/devices/0000:00:02.0/device"
 ln -s ../../../bus/pci/drivers/i915 "$H/sys/bus/pci/devices/0000:00:02.0/driver"
@@ -226,5 +243,6 @@ unset SYS KLOG MASK_HARDWARE
 
 expect "no command called"                       ./mask -n fly
 
+# The script's exit number: 0 only if nothing failed (so GitHub's test marks it red otherwise).
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

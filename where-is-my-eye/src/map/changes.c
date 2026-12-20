@@ -7,6 +7,9 @@
        deleted  /etc/hostname
    mask changes SAVE          since SAVE, up to now (the running system)
    mask changes SAVE OTHER    from SAVE to the save OTHER                                  */
+// HOW THIS FILE FITS IN: "mask changes". It makes two read-only copies (btrfs needs read-only ones),
+// runs btrfs to list the differences (through run_lines in run.c), turns each dump line into made/changed/
+// moved/deleted with note(), deletes the copies, and prints the list sorted by path.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,6 +21,8 @@ static struct change *list;
 static int count, room;
 
 /* The entry for PATH (made if missing). */
+// entry(): find the row for PATH; if there isn't one, add it (growing the list by doubling, from 256).
+// Every path gets only one row, so many writes to one file still show as one "changed".
 static struct change *entry(const char *path)
 {
     for (int i = 0; i < count; i++)
@@ -31,6 +36,7 @@ static struct change *entry(const char *path)
     return &list[count++];
 }
 
+// find(): like entry(), but returns nothing instead of adding a row.
 static struct change *find(const char *path)
 {
     for (int i = 0; i < count; i++)
@@ -40,6 +46,8 @@ static struct change *find(const char *path)
 }
 
 /* Read one escaped path ("etc/with\ space") from S into OUT; returns where it stopped. */
+// read_path(): btrfs writes a space in a name as "\ " (backslash space). Copy letters until an
+// unescaped space or the end; a backslash means "take the next letter as it is".
 static const char *read_path(const char *s, char *out)
 {
     int n = 0;
@@ -55,6 +63,7 @@ static const char *read_path(const char *s, char *out)
 }
 
 /* "./.b/etc/note" -> "/etc/note" (cut the snapshot's own name). */
+// strip(): btrfs names every path starting with the copy's own name; cut that off so "/etc/note" is left.
 static const char *strip(const char *p)
 {
     if (strncmp(p, "./", 2) == 0) p += 2;
@@ -63,6 +72,8 @@ static const char *strip(const char *p)
 }
 
 /* A temporary name btrfs gives a new file before renaming it: o257-12-0 */
+// temporary(): btrfs first makes a new file under a made-up name like o257-12-0, then renames it.
+// It matches exactly "o" + number-number-number with nothing after (the %c must NOT find a letter).
 static int temporary(const char *path)
 {
     const char *base = strrchr(path, '/');
@@ -72,6 +83,15 @@ static int temporary(const char *path)
 }
 
 /* Read one line of the dump and note what it means. */
+// note(): one dump line is "OPERATION path [dest=other]". Read the operation word and the path,
+// and if there's "dest=", the second path (a rename's new name, or a link's other name). Then:
+// - mkfile/mkdir/symlink/... : made.
+// - rename: if it's a made-up temporary name being given its real name, the real name is "made"
+// and the temporary row is blanked. Otherwise it's a real move: the new name is "moved (was old)".
+// - link: a second name for an old file; shown as a move from the old name.
+// - unlink/rmdir: if this name was the "from" of a move, it's already shown, so blank it.
+// If the same run made it, made+deleted cancel out (blank). Otherwise "deleted".
+// - write/update_extent/truncate/clone: "changed", unless it already has a stronger word (like made).
 static void note(const char *line)
 {
     char op[32], raw[PATH], dest[PATH] = "", path[PATH];
@@ -130,6 +150,8 @@ static int by_path(const void *a, const void *b)
 
 /* Run btrfs send | receive --dump, and note every line. */
 static void each(const char *line, void *data) { (void)data; note(line); }
+// read_dump(): this is the one place a shell (sh -c) is used, because two btrfs commands are joined by
+// a pipe ("|"). The save paths are passed as $1 and $2, never pasted into the text, so they stay safe.
 static int read_dump(const char *old, const char *now)
 {
     char *argv[] = { "sh", "-c", "btrfs send --no-data -q -p \"$1\" \"$2\" | btrfs receive --dump",
@@ -137,6 +159,13 @@ static int read_dump(const char *old, const char *now)
     return run_lines(argv, each, NULL) ? fail("btrfs couldn't compare them") : 0;
 }
 
+// cmd_changes(): order:
+// 1. check SAVE; the other side is OTHER (a save) or the running system ('from' setting).
+// 2. make two hidden read-only copies named with mask's process number (so two runs don't clash).
+// If the second copy fails, delete the first before stopping.
+// 3. read the differences (skipped with -n), then ALWAYS delete both copies.
+// 4. sort by path and print. Blank rows and temporary names are skipped; a "made" folder is skipped when
+// the next row is inside it (the file inside says enough).
 int cmd_changes(int argc, char **argv)
 {
     char save[PATH], other[PATH], a[PATH], b[PATH], tag[64];

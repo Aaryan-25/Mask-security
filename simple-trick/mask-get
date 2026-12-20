@@ -10,24 +10,41 @@
 # Where builds come from: the newest "scratch" release of Aaryan-25/golem. MASK_GET_FROM=FOLDER uses a folder
 # instead (a USB stick, or the tests' pieces disk) holding pieces.sums, the NAME-VERSION.tar.gz files and
 # recipes.tar.gz. A piece that isn't in rooms.conf is "unknown": locked down until you allow more.
+# HOW THIS FILE FITS IN: a shell script, installed as /usr/local/bin/mask-get; "mask get ..." in main.c
+# swaps itself for this script. It downloads (or builds) a piece, puts it in /pieces/NAME-VERSION,
+# links its files into place, and writes its note, so mask where / map / run know about it.
+# Overall order: settings -> --rows shortcut -> find the release -> build here OR download -> place -> needs.
+# "set -eu": stop at the first command that fails (-e), and treat an unset variable as an error (-u).
 set -eu
 # Mask is an admin: it uses curl and the compiler directly, not through their doors in /rooms.
+# Remove /rooms from the search path, so curl and gcc run directly instead of through their fenced links.
 PATH=$(printf %s "$PATH" | sed 's|^/rooms:||; s|:/rooms||'); export PATH
+# Settings, each overridable from outside (the tests do this):
+# LIST = where the list of releases is; PIECES = the pieces folder; ROOT = a pretend system's top folder
+# (empty = the real system); CONF = the pieces list; FROM = a local folder to use instead of GitHub.
+# "${X:-default}" means "X if it's set, otherwise default".
 LIST=${GOLEM_RELEASES:-https://api.github.com/repos/Aaryan-25/golem/releases?per_page=30}
 PIECES=${MASK_PIECES_DIR:-/pieces}; ROOT=${MASK_ROOT:-}; CONF=$ROOT/etc/mask/pieces.conf
 FROM=${MASK_GET_FROM:-}
 
+# --rows: print pieces.conf as Lantern rows and stop. Its columns are: name version folder built-on source.
 if [ "${1:-}" = --rows ]; then
     [ -f "$CONF" ] || { echo "show|no pieces.conf||"; exit 0; }
     grep -v '^#' "$CONF" | while read -r name version folder built source; do
         [ -n "$name" ] && echo "show|$name|$version (built on $built)||$source"; done
     exit 0
 fi
+# NAME is required (":?" stops with that message if it's missing). HERE=1 when "--here" is the second word.
+# WORK is a fresh temporary folder; "trap ... EXIT" deletes it however the script ends.
 NAME=${1:?which piece? (mask get NAME, or mask get NAME --here)}
 HERE=; [ "${2:-}" = --here ] && HERE=1
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/mask-get.XXXXXX"); trap 'rm -rf "$WORK"' EXIT
 
 # Where the release's files are: a folder, or the newest scratch release on GitHub. Sets BASE.
+# find_base(): with FROM set, the files are in that folder. Otherwise download the list of releases and
+# pick the first (newest) release whose tag starts with "scratch-" and that has a pieces.sums file;
+# BASE becomes the web folder that file is in. The tr/awk lines are a small JSON reader: they cut the text
+# at commas and braces, then look at "key":"value" pairs.
 find_base() {
     if [ -n "$FROM" ]; then BASE=$FROM; return; fi
     curl -fsSL "$LIST" -o "$WORK/list.json" || { echo "mask get: couldn't reach GitHub"; exit 1; }
@@ -37,11 +54,15 @@ find_base() {
     [ -n "$url" ] || { echo "mask get: no release with pieces found"; exit 1; }
     BASE=${url%/pieces.sums}
 }
+# grab(): get one file of the release: copy it from FROM, or download it from BASE.
 grab() {                        # grab FILE TO: one file of the release
     if [ -n "$FROM" ]; then cp "$BASE/$1" "$2"; else curl -fsSL "$BASE/$1" -o "$2"; fi
 }
 
 # Take away a piece's links and folder (every version of NAME): your saves still have it.
+# take_away(): for every folder NAME-* whose note really says "name: NAME" (so "gcc" doesn't remove
+# "gcc-toolchain"): remove each link in the system that points into that folder (only if it points
+# exactly there, so nobody else's file is touched), then remove the folder. Your saves keep their copy.
 take_away() {
     for old in "$ROOT$PIECES/$1"-*; do
         [ -d "$old" ] && [ "$(sed -n 's/^name: //p' "$old/piece" 2>/dev/null)" = "$1" ] || continue
@@ -52,6 +73,9 @@ take_away() {
     done
 }
 # Put a finished folder in place and link its files. A path another piece already owns stops it.
+# place(): order: remove the old version, move the new folder into /pieces, then for each of its files
+# make a link at the same place in the system (e.g. /pieces/curl-8.17.0/bin/curl -> /bin/curl).
+# If something is already at that place, stop: it belongs to another piece. Last, make /data/NAME.
 place() {                       # place NAME FOLDER DIR
     take_away "$1"
     mv "$3" "$ROOT$PIECES/$2"
@@ -62,6 +86,9 @@ place() {                       # place NAME FOLDER DIR
     mkdir -p "$ROOT/data/$1"
 }
 # The pieces its note says it needs, fetched the same way if no version of them is here.
+# get_needs(): for each word on the note's "needs:" line: if that exact folder is here, fine.
+# Otherwise cut the version off (sed) to get the bare name; skip "seed" and the piece itself;
+# if any version of it is here, fine; else run this same script again for it ("$0" = this script).
 get_needs() {
     for f in $(sed -n 's/^needs://p' "$ROOT$PIECES/$1/piece"); do
         [ -d "$ROOT$PIECES/$f" ] && continue
@@ -74,6 +101,14 @@ get_needs() {
 }
 
 # ---- build it here: the recipe from the release, the source from where the recipe says ----
+# build_here(): build from the recipe on this computer. Order:
+# 1. needs gcc; get recipes.tar.gz and unpack it; the recipe is pieces/NAME/build (+ source, about).
+# 2. recipes with "part" lines need meson/cmake, which Golem doesn't have yet: refuse.
+# 3. the first line of "source" says how to get the source: latest / release / latest-stable are first
+# turned into a real address; then git (GitHub only) or http(s) download, with sha256 check if pinned.
+# 4. VER (the version) comes from the tag, the commit, or the archive's file name.
+# 5. run the recipe inside the source folder, logging to /data/mask/build-NAME.log; on failure show its end.
+# 6. write the note (name, version, what, source, fingerprint, built-with, built-on, needs), then place it.
 build_here() {
     command -v gcc >/dev/null || { echo "mask get: building here needs the compiler: mask get gcc"; exit 1; }
     grab recipes.tar.gz "$WORK/recipes.tar.gz" || { echo "mask get: the release has no recipes"; exit 1; }
@@ -105,6 +140,7 @@ build_here() {
         tar -xf "$WORK/archive" -C "$WORK/src";;
     *)  echo "mask get: $NAME's source ($1) can't be fetched here yet"; exit 1;;
     esac
+    # If the archive unpacked into exactly one folder, build inside that folder; otherwise inside src itself.
     top=$(ls "$WORK/src"); [ "$(echo "$top" | wc -l)" = 1 ] && S=$WORK/src/$top || S=$WORK/src
     FOLDER=$NAME-$VER; DEST=$WORK/built/$FOLDER; OUT=$WORK/out; HERE=$WORK/r; PIECE=$NAME
     export DEST OUT HERE WORK PIECE; mkdir -p "$DEST" "$OUT"
@@ -113,6 +149,8 @@ build_here() {
     if ! (cd "$S" && . "$R/build") > "$ROOT/data/mask/build-$NAME.log" 2>&1; then
         tail -15 "$ROOT/data/mask/build-$NAME.log"; echo "mask get: building $NAME failed"; exit 1
     fi
+    # For each need in the recipe's "about" file, write the exact folder that's here (NAME-VERSION),
+    # or just the name if none is here.
     needs=; for n in $(sed -n 's/^needs: //p' "$R/about"); do
         f=$(ls -d "$ROOT$PIECES/$n"-* 2>/dev/null | head -1); needs="$needs ${f:+${f##*/}}${f:-$n}"; done
     { echo "name: $NAME"; echo "version: $VER"; echo "what: $(sed -n 's/^what: //p' "$R/about")"
@@ -124,9 +162,14 @@ build_here() {
     echo "built here: $FOLDER (its note: $PIECES/$FOLDER/piece)"
 }
 
+# ---- The main part: everything above only defined functions; the work starts here. ----
 find_base
 if [ -n "$HERE" ]; then build_here; exit 0; fi
 
+# Download path: pick the line for NAME in pieces.sums. First try a line where NAME- is followed by a
+# non-letter (so "gcc" doesn't pick "gcc-toolchain-..."), then any line starting with NAME-.
+# SUM = the expected fingerprint, FILE = the archive's name, FOLDER = the name without .tar.gz.
+# If that exact version is already here, only check its needs.
 grab pieces.sums "$WORK/sums"                    # lines: sha256  NAME-VERSION.tar.gz
 LINE=$(grep -E "  $NAME-[^ ]+\.tar\.gz$" "$WORK/sums" | grep -vE "  $NAME-[a-z]" | head -1 || true)
 [ -n "$LINE" ] || LINE=$(grep -E "  $NAME-[^ ]+\.tar\.gz$" "$WORK/sums" | head -1 || true)
@@ -134,6 +177,8 @@ LINE=$(grep -E "  $NAME-[^ ]+\.tar\.gz$" "$WORK/sums" | grep -vE "  $NAME-[a-z]"
 SUM=${LINE%% *}; FILE=${LINE##* }; FOLDER=${FILE%.tar.gz}
 if [ -d "$ROOT$PIECES/$FOLDER" ]; then echo "already here: $FOLDER"; get_needs "$FOLDER"; exit 0; fi
 
+# Download it, check its sha256 fingerprint (a mismatch stops everything; WORK is then deleted),
+# unpack it, put it in place, then fetch what it needs.
 echo "getting $FOLDER …"
 grab "$FILE" "$WORK/$FILE"
 [ "$(sha256sum "$WORK/$FILE" | cut -d' ' -f1)" = "$SUM" ] || { echo "mask get: $FILE doesn't match its fingerprint: thrown away"; exit 1; }

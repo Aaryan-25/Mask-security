@@ -2,6 +2,9 @@
    The room gets a throwaway copy of the save, and only what its permissions allow.
    When the room closes, the copy is deleted. With --keep, the save itself runs.
    (Different from mask run: that fences one program with the kernel; a room is a whole computer.) */
+// HOW THIS FILE FITS IN: "mask room NAME" and "mask load NAME" for a save set to load = room (load.c calls
+// room_run). It builds a QEMU command line word by word, runs it with run_argv (run.c), and cleans up.
+// It uses inside() (inside.c) to find the save's own kernel, and the room settings from mask.conf.
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -9,11 +12,13 @@
 
 #define MAX_ARGS 64
 
+// args is QEMU's word list (ending with NULL); words holds the text of each word. At most 63 words.
 static char *args[MAX_ARGS];
 static char words[MAX_ARGS][PATH];
 static int count;
 
 /* Add one word to QEMU's command line. */
+// add(): add one word. FMT is a pattern like "%s" and VALUE fills it in. Past 63 words, words are dropped.
 static void add(const char *fmt, const char *value)
 {
     if (count >= MAX_ARGS - 1)
@@ -30,6 +35,9 @@ static int safe_path(const char *p)
 }
 
 /* Share each folder in 'folders' (split by ':') as share0, share1, ... */
+// share_folders(): for each folder in the save's "folders" permission (split at ':'):
+// it must exist and have no comma, else stop. Each is shared as share0, share1 ... with QEMU's -virtfs,
+// and mask prints the command to mount it from inside the room.
 static int share_folders(const char *folders)
 {
     char list[PATH], opt[PATH];
@@ -53,6 +61,9 @@ static int share_folders(const char *folders)
 /* The kernel's command line: the save is the root disk, shared over 9p.
    On Guix, also which system to start (gnu.system=) and its boot script (gnu.load=).
    Then the words in mask.conf's 'append' (Golem 4: init=/init golem.room console=ttyS0). */
+// make_append(): the kernel's start-up words. The root disk is the save's folder, shared over "9p"
+// (QEMU's way of lending a folder). On Guix also say which system to start. Then the 'append' setting.
+// n keeps track of how much is written, so each part goes after the last.
 static void make_append(char *append, const char *sys)
 {
     int n = snprintf(append, LINE, "%s",
@@ -64,6 +75,9 @@ static void make_append(char *append, const char *sys)
 }
 
 /* Find one file inside the save. With -n, a pretend save has none, so show the path as written. */
+// find(): look up one file inside the save (with inside()). Missing: an error, except with -n,
+// where the path is shown as written (the tests' pretend saves have no real kernel).
+// OUT = the same file on this disk.
 static int find(const char *root, const char *path, char *out, char *guest)
 {
     if (inside(root, path, guest) != 0) {
@@ -76,6 +90,8 @@ static int find(const char *root, const char *path, char *out, char *guest)
 }
 
 /* The save's own kernel and initrd, and the command line to boot them. */
+// boot_files(): the kernel must be there; the initrd and the Guix system link only if those settings
+// aren't empty (Arch or Golem may not need them). Then the kernel's command line is built.
 static int boot_files(const char *root, char *kernel, char *initrd, char *append)
 {
     char guest[PATH], sys[PATH] = "", host[PATH];
@@ -91,6 +107,16 @@ static int boot_files(const char *root, char *kernel, char *initrd, char *append
     return 0;
 }
 
+// room_run(): order:
+// 0. a running save can't be a room (it's in use).
+// 1. the disk: without --keep, a btrfs snapshot named room-NAME-PID (instant; a throwaway copy).
+// 2. QEMU's words: name, memory, screen (none = this terminal), KVM speed-up if this computer allows it,
+// the save's kernel and initrd, the start-up words, and the save's folder as its disk.
+// 3. the permissions: network on gives a network card, off gives none; USB isn't built yet;
+// shared folders are added. Anything off is simply not there inside the room.
+// 4. run QEMU and wait until the room is closed.
+// 5. cleanup: delete the throwaway copy. Every failure after step 1 jumps to "cleanup" (goto)
+// so the copy is never left behind.
 int room_run(const char *name, const struct save_conf *c, int keep)
 {
     char save[PATH], root[PATH], kernel[PATH], initrd[PATH], opt[PATH], copy[LINE];
@@ -169,6 +195,8 @@ cleanup:
 }
 
 /* mask room NAME [--keep]: run any save in a room, whatever its 'load' says. */
+// cmd_room(): check the save, read its permissions, and run it as a room. --keep (as the second word)
+// runs the save itself, so changes made inside are kept.
 int cmd_room(int argc, char **argv)
 {
     char path[PATH];

@@ -1,6 +1,9 @@
 /* settings.c: Mask's own settings, and where each save lives.
    Settings come from /etc/mask.conf (or the file named in $MASK_CONF).
    Every setting has a default, so the file can be missing. */
+// HOW THIS FILE FITS IN: main.c calls settings_load() once at the start; after that every file reads
+// the settings from S. This file also has small shared helpers about saves:
+// where a save's folder and permissions file are, whether a save is running, and whether a name is allowed.
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,6 +14,8 @@
 struct settings S;
 
 /* The defaults, used for anything the file doesn't set. */
+// defaults(): fill every setting with its default first. Then the file only needs to list what's different.
+// These defaults must match the ones written in mask.conf, or the notes there would be wrong.
 static void defaults(void)
 {
     snprintf(S.saves,   sizeof S.saves,   "/saves");
@@ -31,6 +36,8 @@ static void defaults(void)
 }
 
 /* Cut spaces off both ends of a string, in place. */
+// trim(): first skip spaces at the front, then cut spaces off the end by moving the end mark back.
+// It returns where the real text now starts.
 static char *trim(char *s)
 {
     char *end;
@@ -43,6 +50,9 @@ static char *trim(char *s)
 }
 
 /* Copy a value into a setting, if the key is one we know. */
+// apply(): a table of "setting name -> where to store it". Look the key up; if found, copy the value in
+// (snprintf cuts it if it's too long for its box). If the key isn't in the table, warn but carry on,
+// so one typo doesn't stop Mask. To add a setting: add a box in mask.h, a default above, and a row here.
 static void apply(const char *key, const char *value, int line)
 {
     struct { const char *key; char *to; size_t size; } table[] = {
@@ -73,6 +83,7 @@ static void apply(const char *key, const char *value, int line)
 /* Read the settings file: lines of  key = value  with # for notes. */
 int settings_load(void)
 {
+    // Which file: $MASK_CONF if set (the tests use this to point at a pretend file), otherwise /etc/mask.conf.
     const char *file = getenv("MASK_CONF") ? getenv("MASK_CONF") : "/etc/mask.conf";
     char line[LINE];
     int n = 0;
@@ -83,6 +94,10 @@ int settings_load(void)
     if (!f)
         return 0;   /* no file: the defaults are fine */
 
+    // For each line: cut off anything after '#' (a note), then split at the first '='.
+    // If there's no '=': a blank line is fine, anything else gets a warning and is skipped.
+    // Otherwise the left side (trimmed) is the key and the right side (trimmed) is the value.
+    // Because '#' is cut first, a value itself can never contain '#'.
     while (fgets(line, sizeof line, f)) {
         char *hash = strchr(line, '#'), *eq, *key, *value;
         n++;
@@ -116,6 +131,7 @@ void conf_path(char *out, const char *name)
     snprintf(out, PATH, "%s/%s.conf", S.saves, name);
 }
 
+// exists(): 1 if something is at PATH (file, folder, anything stat can see), 0 if not.
 int exists(const char *path)
 {
     struct stat st;
@@ -123,6 +139,9 @@ int exists(const char *path)
 }
 
 /* The running save is the one mounted as /. Same device and inode means same place. */
+// is_running(): every file and folder has a device number and an "inode" number (its ID on that disk).
+// If the save's folder has the same pair as "/", then the save IS the running system.
+// Used so you can't delete or room-boot the save you're running from.
 int is_running(const char *path)
 {
     struct stat root, save;
@@ -132,6 +151,10 @@ int is_running(const char *path)
 }
 
 /* A save's name: letters, digits, '.', '_' and '-'; not starting with '.' or '-'. */
+// valid_name(): the rules for a save's name, checked in this order:
+// not empty, not over 100 letters, not starting with '.' (hidden) or '-' (looks like a switch),
+// not ending in ".conf" (would clash with permissions files), and only letters, digits, '.', '_' or '-'.
+// These rules are also what stops "../etc" from reaching outside the saves folder.
 int valid_name(const char *name)
 {
     size_t len = strlen(name);
@@ -147,6 +170,8 @@ int valid_name(const char *name)
 
 /* The save called NAME: checks the name and that it exists, and puts its path in PATH.
    Returns 0 when it's there; otherwise says what's wrong (USE is how the command is written). */
+// save_find(): the check most commands do first. In order: was a name given? is it a valid name?
+// does that save exist? Each "no" prints why and returns 1, so the command can just stop.
 int save_find(const char *name, char *path, const char *use)
 {
     if (!name || !name[0])

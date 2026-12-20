@@ -2,6 +2,8 @@
    Guix reaches its kernel through links like  /var/guix/profiles/system -> /gnu/store/...-system .
    Those links point at the save's own /gnu/store, so they must be followed inside the save,
    never on the running system. */
+// HOW THIS FILE FITS IN: used by place.c (mask where/source), rooms.c (reading a save's rooms.conf) and
+// room.c (finding a save's kernel). It's Mask's own version of "follow the links", but locked inside one save.
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -11,6 +13,16 @@
 /* Turn PATH (inside the save at ROOT) into the real path as the save sees it, in GUEST.
    GUEST is an absolute path inside the save, like /gnu/store/...-system/kernel/bzImage.
    Returns 0 when every part was found, 1 when something is missing. */
+// How it works, step by step:
+// "rest" is what's still to walk; "guest" is how far we've got (inside the save). Take one part off the
+// front of rest at a time:
+// - empty or "." : skip it;
+// - ".." : go up one folder (cut the last part off guest); it can never go above the save's top;
+// - otherwise look at ROOT+guest+part on the disk. Missing: give up (return 1).
+// A normal folder/file: add it to guest and go on.
+// A link: read where it points. If it points from the top ("/..."), start guest again from the save's top
+// (never the real "/"). Then put the link's target in front of what's left and keep walking.
+// More than 40 links in a row means a loop, so it gives up.
 int inside(const char *root, const char *path, char *guest)
 {
     char rest[PATH], word[PATH], next[PATH], host[PATH], target[PATH], joined[PATH];
@@ -29,6 +41,7 @@ int inside(const char *root, const char *path, char *guest)
             start++;
         slash = strchr(start, '/');
         snprintf(word, sizeof word, "%.*s", slash ? (int)(slash - start) : (int)strlen(start), start);
+        // Move what's left after this part to the front of "rest" (memmove is safe when the two overlap).
         memmove(rest, slash ? slash : start + strlen(start), strlen(slash ? slash : "") + 1);
 
         if (word[0] == '\0' || strcmp(word, ".") == 0)
@@ -62,6 +75,7 @@ int inside(const char *root, const char *path, char *guest)
         snprintf(joined, sizeof joined, "%s%s", target, rest);
         snprintf(rest, sizeof rest, "%s", joined);
     }
+    // Nothing left in guest means we ended at the save's top, which is written "/".
     if (guest[0] == '\0')
         snprintf(guest, PATH, "/");
     return 0;

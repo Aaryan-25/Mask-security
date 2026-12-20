@@ -4,6 +4,11 @@
    For each program: its size on disk, its version, how many lines of code it is (once its source has been
    fetched with mask source), and whether it's closed (firmware). Pieces Guix makes that aren't programs
    (profiles, settings, boot files) are added up on one line. This is the list for deciding what to cut. */
+// HOW THIS FILE FITS IN: "mask map" and "mask pieces". Both first call collect() to build one list
+// of programs (progs) with their sizes. Two sources feed that list:
+// our own pieces (pieces.c's pieces_each + their notes), or, without /pieces, the Guix store.
+// mask map on our own pieces also uses rooms.c (types) to group them, and checks each "needs:" link.
+// The list lives in file-wide variables (progs, count ...) shared by the functions below.
 #include <ftw.h>
 #include <dirent.h>
 #include <stdio.h>
@@ -22,6 +27,7 @@ static int ours;                    /* 1: the map came from our own pieces (/pie
 /* A piece of our own map: its folder's size, its name and version from its note. */
 static void add_prog(const char *name, const char *version, long long bytes);
 static long long size_of(const char *path);
+// our_piece(): called by pieces_each for every piece: measure its folder and add it to the list.
 static void our_piece(const struct note *n, void *data)
 {
     char host[PATH];
@@ -32,6 +38,9 @@ static void our_piece(const struct note *n, void *data)
 
 /* ---- sizes ---- */
 static long long walked;
+// size_of(): nftw walks every file under PATH and calls add_size for each; add_size adds up the
+// blocks really used on disk (st_blocks counts 512-byte blocks). FTW_PHYS = don't follow links,
+// so a link isn't counted as the big thing it points to.
 static int add_size(const char *path, const struct stat *st, int kind, struct FTW *ftw)
 {
     (void)path, (void)kind, (void)ftw;
@@ -46,12 +55,16 @@ static long long size_of(const char *path)
 }
 
 /* Closed: firmware and microcode, which come as blobs, not code. */
+// closed(): a simple name check: anything named "firmware" or "microcode" is a closed blob (no readable code).
 static int closed(const char *name)
 {
     return strstr(name, "firmware") || strstr(name, "microcode");
 }
 
 /* One store item: add it to its program, or to "made by Guix". */
+// item(): one Guix store path. Skip lines that aren't store paths and ".drv" build recipes.
+// Measure it; if store_name finds a name AND a version it's a program (add_prog), otherwise its size
+// goes into the "made by Guix" heap (profiles, settings, boot files).
 static void item(const char *line, void *data)
 {
     char name[LINE], version[LINE], host[PATH];
@@ -70,6 +83,9 @@ static void item(const char *line, void *data)
     add_prog(name, version, bytes);
 }
 
+// add_prog(): if the same name+version is already in the list, just add the bytes to it
+// (one program can be several store items). Otherwise add a new row, first doubling the list's room
+// when it's full (starting at 256 rows).
 static void add_prog(const char *name, const char *version, long long bytes)
 {
     for (int i = 0; i < count; i++)
@@ -89,6 +105,7 @@ static void add_prog(const char *name, const char *version, long long bytes)
 }
 
 /* A save, or a system without Guix's own tools: every item in its /gnu/store folder. */
+// every_item(): the fallback: list every folder in ROOT/gnu/store and treat each as one item.
 static void every_item(const char *root)
 {
     char store[PATH], path[PATH];
@@ -107,6 +124,8 @@ static void every_item(const char *root)
     closedir(d);
 }
 
+// human(): turn bytes into a short size: divide by 1024 until it's below 1024 (at most up to TB).
+// unit holds the unit names two letters each ("B ", "KB", "MB" ...); unit + u*2 picks the right pair.
 static void human(char *out, long long b)
 {
     const char *unit = "B KBMBGBTB";
@@ -116,6 +135,7 @@ static void human(char *out, long long b)
     snprintf(out, 16, u ? "%.1f %.2s" : "%.0f %.1s", v, unit + u * 2);
 }
 
+// biggest_first(): the sort rule for qsort: a bigger program comes before a smaller one.
 static int biggest_first(const void *a, const void *b)
 {
     long long x = ((const struct prog *)a)->bytes, y = ((const struct prog *)b)->bytes;
@@ -123,6 +143,13 @@ static int biggest_first(const void *a, const void *b)
 }
 
 /* Gather every program: of a save (SAVE given) or of the running system. Returns 0 when there's a store. */
+// collect(): order of tries:
+// 1. pick the root: the save's folder, or the running system ("" , or the 'from' setting if it isn't "/").
+// 2. if there's a pieces folder, the map is our own pieces: stop here (ours = 1).
+// 3. a save without pieces: every item in its store.
+// 4. the running system without pieces: ask Guix for exactly what the running system needs;
+// if guix isn't there or gives nothing, fall back to every item in the store.
+// 5. still nothing at all: there's no map here.
 static int collect(const char *save)
 {
     static char root[PATH];
@@ -153,6 +180,8 @@ static int collect(const char *save)
 
 /* Our own map: how the pieces are glued together, and any link to a piece that isn't here. */
 static int missing;
+// link_list(): print one list of piece names. If CHECK is 1, each name must exist as a folder in /pieces;
+// any that doesn't is marked (MISSING) and counted. "built with" isn't checked (it's baked in already).
 static void link_list(const char *label, const char *list, int check)
 {
     char copy[LINE];
@@ -166,6 +195,7 @@ static void link_list(const char *label, const char *list, int check)
     }
     printf("%s\n", n ? "" : "(nothing)");
 }
+// glue(): one piece's block: what it is, its room (from rooms.conf), and its needs / built-with lists.
 static void glue(const struct note *n, void *data)
 {
     (void)data;
@@ -182,6 +212,8 @@ static void glue(const struct note *n, void *data)
     link_list("needs:", n->needs, 1);                  /* while running: must be here */
     link_list("built with:", n->built_with, 0);        /* baked inside it while building */
 }
+// links(): total size, then glue() for every piece. Ends with 1 (an error) if any link is missing,
+// so a test or script can tell.
 static int links(void)
 {
     char size[16];
@@ -200,6 +232,10 @@ static int links(void)
 }
 
 /* Our own pieces, one section per type, biggest first in each; then how they're glued together. */
+// by_type(): read rooms.conf (inside the save if it's a save), get the list of types in its order,
+// and for each type print the pieces of that type (the list is already biggest first).
+// A section's heading is printed only before its first piece (shown++), so empty types don't show.
+// Then links() adds the glue section.
 static int by_type(void)
 {
     char types[32][32], size[16];
@@ -230,6 +266,9 @@ static int by_type(void)
     return links();
 }
 
+// cmd_map(): collect, sort biggest first; for our own pieces hand over to by_type().
+// For Guix: one row per program (size, name, version, then "closed", its line count, or "-"
+// if mask source was never run on it), then the "made by Guix" heap, then the totals.
 int cmd_map(int argc, char **argv)
 {
     char size[16];
@@ -266,6 +305,10 @@ int cmd_map(int argc, char **argv)
    pieces.txt lines:  id | what it does | now | needs | guix: name,name
    For each piece, the Guix programs behind it are found on this system (or the save): version and size.
    So every pre-made piece is on the map, ready to be read or swapped one day. */
+// show_piece(): one line of pieces.txt: "id | what | now | needs | guix: a,b".
+// Split at '|', trim spaces; the field starting "guix: " is kept apart. Fewer than 3 fields: skip.
+// If there's a guix list, look up each name in the collected programs and print its version and size,
+// or "(not on this system)". Without one, print the "now" field as written.
 static void show_piece(char *line)
 {
     char *field[8] = { 0 }, *guix = NULL, size[16];
@@ -299,6 +342,8 @@ static void show_piece(char *line)
     }
 }
 
+// cmd_pieces(): the list file is $MASK_PIECES (tests) or /etc/golem/pieces.txt.
+// Lines starting "## " become headings, other '#' lines are notes, lines with " | " are pieces.
 int cmd_pieces(int argc, char **argv)
 {
     const char *file = getenv("MASK_PIECES") ? getenv("MASK_PIECES") : "/etc/golem/pieces.txt";

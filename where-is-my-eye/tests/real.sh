@@ -2,20 +2,25 @@
 # real.sh: saves, size limits and changes on a REAL btrfs disk (a 600 MB file, mounted for the test).
 # Needs root, btrfs-progs and a kernel with btrfs. Everything is made in /tmp and removed at the end.
 #   sudo sh tests/real.sh
+# HOW THIS FILE FITS IN: the test that dry.sh can't do: real btrfs copies, space limits and change lists.
+# It makes a 600 MB pretend disk in a file, formats it as btrfs, mounts it, runs mask on it, then removes it.
 set -u
 cd "$(dirname "$0")/.."
 [ "$(id -u)" = 0 ] || { echo "real.sh needs root (it mounts a test disk)"; exit 1; }
 T=$(mktemp -d)
 IMG=$T/disk.img; MNT=$T/disk
+# cleanup(): runs at the end however the test ends: leave the folder, unmount the disk, delete everything.
 cleanup() { cd /; umount "$MNT" 2>/dev/null; rm -rf "$T"; }
 trap cleanup EXIT
 truncate -s 600M "$IMG" && mkfs.btrfs -q "$IMG" && mkdir "$MNT" && mount -o loop "$IMG" "$MNT" || { echo "couldn't make a btrfs test disk"; exit 1; }
+# "root" plays the running system; mask.conf's "from" points at it, so saves copy it instead of the real "/".
 btrfs -q subvolume create "$MNT/root"
 mkdir -p "$MNT/root/etc"; echo hello > "$MNT/root/etc/note"; echo old > "$MNT/root/etc/old"
 printf 'saves = %s/saves\nfrom = %s/root\n' "$MNT" "$MNT" > "$T/mask.conf"
 export MASK_CONF="$T/mask.conf"
 
 passed=0; failed=0
+# expect(): same as in dry.sh: run, look for the wanted text, count pass or fail.
 expect() {
     want=$1; shift
     out=$("$@" 2>&1)
@@ -31,6 +36,7 @@ expect "before"                         ./mask list
 echo changed > "$MNT/root/etc/note"
 expect "hello"                          cat "$MNT/saves/before/etc/note"
 # The size limit holds.
+# Writing 150 MB into a save limited to 100 MB must be stopped by btrfs.
 expect "Disk quota exceeded"            dd if=/dev/zero of="$MNT/saves/before/big" bs=1M count=150
 rm -f "$MNT/saves/before/big"; sync
 # Changes since a save: made, changed, moved, deleted.
@@ -47,6 +53,7 @@ expect "never deleted"                  ./mask -y delete mainframe
 expect "deleted 'before'"               ./mask -y delete before
 expect "set-default"                    ./mask -v load mainframe
 expect "no quick saves yet"             ./mask load --quick
+# Two quick saves a second apart; load --quick must pick the newer one, which btrfs then boots by default.
 ./mask save >/dev/null; sleep 1; ./mask save >/dev/null
 expect "loads when you restart"         ./mask load --quick
 expect "$(ls "$MNT/saves" | grep '^quick-' | grep -v conf | sort | tail -1)" btrfs subvolume get-default "$MNT"

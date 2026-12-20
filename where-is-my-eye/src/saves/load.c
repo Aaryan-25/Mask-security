@@ -1,12 +1,17 @@
 /* load.c: load a save, the way its permissions say.
      direct: it boots next time the computer starts (full speed, full control).
      room:   a sealed copy runs in QEMU now (mantle-of-lies/src/room.c), and is deleted when closed. */
+// HOW THIS FILE FITS IN: "mask load NAME" and "mask load --quick". It reads the save's "load" permission
+// (conf.c) and either sets the save to boot next (direct) or hands it to room_run (mantle-of-lies/src/room.c).
 #include <dirent.h>
 #include <stdio.h>
 #include <string.h>
 #include "../mask.h"
 
 /* Swap {path} and {name} in one word of the direct command. */
+// fill(): walk through WORD letter by letter. Where it sees "{path}" or "{name}", write the real
+// value instead and skip those 6 letters; any other letter is copied as it is.
+// n counts how much is written; it's kept below SIZE so the box never overflows.
 static void fill(char *out, size_t size, const char *word, const char *path, const char *name)
 {
     size_t n = 0;
@@ -25,6 +30,9 @@ static void fill(char *out, size_t size, const char *word, const char *path, con
 }
 
 /* Run the 'direct' setting: split into words, fill in the save, run without a shell. */
+// boot_next(): the "direct" setting from mask.conf is one line like "btrfs subvolume set-default {path}".
+// strtok cuts it at spaces into words (at most 16; any more are dropped), fill() swaps in the save,
+// and the words are run directly (no shell). So quotes in the setting are not understood, only spaces.
 static int boot_next(const char *name, const char *path)
 {
     char copy[LINE], words[16][PATH], *argv[17];
@@ -43,6 +51,8 @@ static int boot_next(const char *name, const char *path)
 }
 
 /* The newest quick save's name (they're named by the time, so the last one in order). */
+// newest_quick(): quick saves are named quick-YEAR-MONTH-DAY-TIME, so the alphabetically last one is the newest.
+// It keeps whichever "quick-" name compares bigger than the best so far (strcmp > 0).
 static int newest_quick(char *out)
 {
     struct dirent *e;
@@ -57,6 +67,9 @@ static int newest_quick(char *out)
     return out[0] ? 0 : fail("no quick saves yet (make one with  mask save)");
 }
 
+// Order: (1) --quick is swapped for the newest quick save's name, (2) the save is checked,
+// (3) its permissions are read, (4) "room" goes to a sealed QEMU copy right now,
+// (5) otherwise, if it's already running there's nothing to do, (6) else it's set to boot next restart.
 int cmd_load(int argc, char **argv)
 {
     char path[PATH], quick[LINE];
@@ -72,6 +85,7 @@ int cmd_load(int argc, char **argv)
         return 1;
     conf_read(argv[1], &c);
 
+    // load = room: the save is never booted for real; it runs as a throwaway copy (0 = don't keep changes).
     if (strcmp(c.load, "room") == 0)
         return room_run(argv[1], &c, 0);
 

@@ -4,6 +4,8 @@
      in one of the shared folders (/shared/documents/ ...: the list is in rooms.conf),
      or in a place made while running (/dev /proc /run /tmp ...: rooms.conf), or in the saves folder.
    Anything else is a stray: no piece owns it. Exit 1 if there's any. */
+// HOW THIS FILE FITS IN: "mask strays [SAVE]". It loads rooms.conf (rooms.c) for the shared and
+// "running" places, collects every piece's name (pieces_each in pieces.c), then walks the whole system.
 #include <dirent.h>
 #include <stdio.h>
 #include <string.h>
@@ -15,9 +17,12 @@ static char names[512][LINE];                 /* the pieces here, by name */
 static int known, strays;
 static const char *top;                       /* the system's root on this disk: "" or a save */
 
+// add_name(): remember each piece's name (at most 512), so /data/NAME folders can be matched to pieces.
 static void add_name(const struct note *n, void *data) { (void)data; if (known < 512) snprintf(names[known++], LINE, "%s", n->name); }
 
 /* Is REL (like /data/curl) the same as, or inside, PLACE? */
+// under(): REL is PLACE itself, or inside it. The letter after PLACE must be '/' or the end, so that
+// "/database" does NOT count as inside "/data". An empty PLACE never matches.
 static int under(const char *rel, const char *place)
 {
     size_t len = strlen(place);
@@ -25,6 +30,7 @@ static int under(const char *rel, const char *place)
 }
 
 /* Is REL in one of the words of LIST (each word a place, or a name inside BASE)? */
+// in_list(): for each word in LIST, build BASE/word (or just the word when BASE is empty) and test under().
 static int in_list(const char *rel, const char *base, const char *list)
 {
     char copy[LINE], place[PATH];
@@ -37,6 +43,9 @@ static int in_list(const char *rel, const char *base, const char *list)
 }
 
 /* A whole folder that's on the map, so nothing inside it needs looking at. */
+// owned_folder(): is this place on the map as a whole? Yes if it's in /pieces, in the saves folder,
+// in a "running" place (/dev /proc ...), in one of the shared folders, or in /data/NAME for a piece that's here.
+// Such places are skipped entirely, which also keeps the walk fast.
 static int owned_folder(const char *rel)
 {
     char place[PATH];
@@ -50,6 +59,11 @@ static int owned_folder(const char *rel)
     return 0;
 }
 
+// walk(): look at everything in one folder (ROOT + REL). For each entry:
+// skip it if it's an owned place; go into it if it's a folder (walk calls itself: "recursion");
+// a link that points into /pieces is fine; anything else is printed as a stray and counted.
+// Links are looked at with lstat, so walk never follows a link out of the system.
+// Only links written as full paths (/pieces/...) are recognised; a relative link into a piece counts as a stray.
 static void walk(const char *rel)
 {
     char host[PATH], child[PATH], link[PATH];
@@ -82,6 +96,8 @@ static void walk(const char *rel)
     closedir(d);
 }
 
+// cmd_strays(): pick the root (a save, or the running system), reset the counters, load the rules and
+// the piece names, walk from the top, and end with 1 if any stray was found (so scripts can tell).
 int cmd_strays(int argc, char **argv)
 {
     static char root[PATH];

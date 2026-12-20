@@ -1,7 +1,11 @@
 /* set.c: change one permission of a save, like  mask set homework network on */
+// HOW THIS FILE FITS IN: "mask set NAME KEY VALUE". Reads the permissions (conf.c), changes one, writes them back.
 #include <string.h>
 #include "../mask.h"
 
+// Order: need 3 words after "set"; check the save; read its current permissions;
+// refuse to change "made"; let conf_set check the new value; for size, change the disk limit;
+// and only then write the file. So if any step fails, the file stays as it was.
 int cmd_set(int argc, char **argv)
 {
     char path[PATH];
@@ -19,6 +23,7 @@ int cmd_set(int argc, char **argv)
         return 1;
 
     /* A new size takes effect on the disk at once. */
+    // If the key is size, the limit on disk must change too (btrfs understands "none" as "no limit").
     if (strcmp(argv[2], "size") == 0 && run("btrfs", "qgroup", "limit", c.size, path, NULL))
         return fail("could not change the size limit (run  mask setup  once)");
 

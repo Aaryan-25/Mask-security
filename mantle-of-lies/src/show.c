@@ -1,12 +1,17 @@
 /* show.c: the rooms, for people and for Lantern (--rows: lines for a Lantern live page).
      mask rooms [--rows]     every piece and its room: type, network, usb, shared (from rooms.conf)
      mask refused [--rows]   the newest refusals from the log, newest first (20)          */
+// HOW THIS FILE FITS IN: prints the rules for people (and for Lantern with --rows).
+// Uses rooms_load/room_of (rooms.c) and pieces_each (pieces.c).
 #include <stdio.h>
 #include <string.h>
 #include "../../where-is-my-eye/src/mask.h"
 
+// rows is 1 when --rows was given; one() and cmd_refused read it.
 static int rows;
 
+// room_words(): one short sentence for a room. Pieces with no room only show if they're read-only;
+// pieces in a room show their three switches. Also used by mask map.
 void room_words(const struct room *r, char *out, int size)
 {
     if (!r->room)
@@ -16,6 +21,8 @@ void room_words(const struct room *r, char *out, int size)
                  r->network ? "on" : "off", r->usb ? "on" : "off", r->shared ? "yes" : "no");
 }
 
+// one(): called for every piece by pieces_each: work out its room and print one line
+// (Lantern's format "show|NAME|WORDS||WHAT" with --rows).
 static void one(const struct note *n, void *data)
 {
     struct room r;
@@ -37,6 +44,10 @@ int cmd_rooms(int argc, char **argv)
     return 0;
 }
 
+// cmd_refused(): read the whole refusal log, keeping only the last 20 lines in a ring
+// (line number % 20 picks the slot, so newer lines overwrite older ones). Then print them newest first.
+// With --rows, each line is split at " refused: " into "who/when" and "what was refused".
+// If the log is missing or empty, it says nothing was refused yet.
 int cmd_refused(int argc, char **argv)
 {
     static char line[20][LINE];

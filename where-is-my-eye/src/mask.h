@@ -1,9 +1,15 @@
 /* mask.h: the names every file of Mask shares.
    Mask keeps saves, like a game: a save is a copy of the system (a btrfs snapshot),
    with its own space limit and its own permissions. One save runs at a time. */
+// HOW THIS FILE FITS IN: this is the "table of contents" every .c file includes.
+// It lists the shared names (functions, settings, record shapes) so one file can call another.
+// Nothing here does work by itself; the real code lives in the .c file named in each section below.
+// The #ifndef / #define / #endif lines stop the file from being read twice if two files include it.
 #ifndef MASK_H
 #define MASK_H
 
+// PATH and LINE are the standard box sizes for text: PATH for file paths, LINE for one line of text.
+// Changing them changes the size of every box at once; making them smaller can cut long paths short.
 #define PATH 4096
 #define LINE 1024
 
@@ -23,6 +29,9 @@ int run_capture(char *const argv[], char *out, int size);   /* run, keep what it
 int run_lines(char *const argv[], void (*each)(const char *line, void *data), void *data);
 
 /* ---- settings.c: Mask's own settings (/etc/mask.conf) and save paths ---- */
+// "struct settings" is one record holding every setting from /etc/mask.conf.
+// There is exactly one of these, called S, filled in by settings_load() when mask starts.
+// Every command then reads S.saves, S.pieces etc. instead of reading the file again.
 struct settings {
     char saves[PATH];    /* where saves live                              */
     char pieces[PATH];   /* where the pieces live, one folder each (/pieces) */
@@ -49,6 +58,8 @@ int  valid_name(const char *name);
 int  save_find(const char *name, char *path, const char *use);   /* a save that exists, or why not */
 
 /* ---- conf.c: a save's permissions (/saves/NAME.conf, kept outside the save) ---- */
+// "struct save_conf" is the record for ONE save's permissions file (/saves/NAME.conf).
+// conf_read() fills it from the file, conf_set() changes one field (after checking it), conf_write() saves it back.
 struct save_conf {
     char made[64];       /* when it was made                       */
     char load[16];       /* direct, or room (quarantine)           */
@@ -63,6 +74,8 @@ int  conf_write(const char *name, const struct save_conf *c);
 int  conf_set(struct save_conf *c, const char *key, const char *value);
 
 /* ---- map/place.c: where a file really is, and which Guix program it belongs to ---- */
+// "struct place" is the answer to "where does this file really live, and who owns it?".
+// place_find() fills it in; mask where, mask source and mask run all use it.
 struct place {
     char save[LINE];     /* the save it's in, or empty for the running system   */
     char guest[PATH];    /* its real path, as its own system sees it             */
@@ -75,6 +88,7 @@ struct place {
 int place_find(const char *path, struct place *p);
 
 /* ---- map/pieces.c: our own map: /pieces/NAME-VERSION/ with a note (piece) in each ---- */
+// "struct note" holds one piece's note file (/pieces/NAME-VERSION/piece), one field per "key: value" line.
 struct note {
     char folder[LINE], name[LINE], version[LINE], what[LINE];
     char source[LINE], fingerprint[LINE], built_with[LINE], needs[LINE];
@@ -86,6 +100,8 @@ int store_name(const char *item, char *name, char *version);   /* HASH-grep-3.11
 long long lines_known(const char *name, const char *version);  /* counted by mask source, or -1 */
 
 /* ---- the commands, one file each ---- */
+// Each mask command is one function named cmd_SOMETHING. main.c looks at the word you typed
+// (save, list, where ...) and calls the matching cmd_ function. argc/argv are the words after "mask".
 int cmd_setup(int argc, char **argv);    /* setup.c           */
 int cmd_save(int argc, char **argv);     /* saves/save.c      */
 int cmd_list(int argc, char **argv);     /* saves/list.c      */
@@ -102,6 +118,9 @@ int cmd_breaks(int argc, char **argv);   /* map/pieces.c      */
 int cmd_strays(int argc, char **argv);   /* map/strays.c      */
 
 /* ---- ../mantle-of-lies/src/rooms.c: rooms.conf, the rules of each piece's room ---- */
+// "struct room" is the rules for one piece: which type it is and its on/off switches.
+// "set" remembers which switches a rooms.conf line actually named, so a piece's own line only
+// overrides what it mentions and leaves the rest as its type says.
 struct room {
     char type[32];       /* program, service, admin, data, driver, boot, build-only, unknown */
     int room, network, usb, shared, readonly;   /* the switches: 1 = yes */
@@ -118,6 +137,7 @@ int  cmd_refused(int argc, char **argv);
 void room_words(const struct room *r, char *out, int size);
 int  cmd_run(int argc, char **argv);             /* ../mantle-of-lies/src/run.c: a program in its room */
 int  cmd_room(int argc, char **argv);            /* ../mantle-of-lies/src/room.c: a save as a sealed computer */
+// (This line just repeats that save_conf exists; it is harmless because the full shape is above.)
 struct save_conf;
 int  room_run(const char *name, const struct save_conf *c, int keep);
 int inside(const char *root, const char *path, char *guest);   /* map/inside.c */

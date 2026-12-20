@@ -5,9 +5,13 @@
 #                          Written as a table to /data/mask/hardware.conf (Mask's own data folder).
 #   mask hardware --rows   the same, as Lantern rows
 # Tests point SYS at a pretend /sys and KLOG at a pretend kernel log.
+# HOW THIS FILE FITS IN: a shell script, installed as /usr/local/bin/mask-hardware; "mask hardware" runs it.
+# It only reads; the one thing it writes is the table file. Order: write the table, then print it.
+# SYS = where the kernel's device list is; OUT = the table file; KLOG = a pretend kernel log (tests only).
 SYS=${SYS:-/sys}; OUT=${MASK_HARDWARE:-/data/mask/hardware.conf}; KLOG=${KLOG:-}
 ROWS=; [ "${1:-}" = --rows ] && ROWS=1
 
+# kind(): the first two hex digits of a PCI device's class say what sort of device it is.
 kind() {                                   # PCI class (first 2 hex digits) -> plain words
     case "$1" in
     01) echo storage;; 02) echo network;; 03) echo screen;; 04) echo sound/video;; 06) echo bridge;;
@@ -15,15 +19,20 @@ kind() {                                   # PCI class (first 2 hex digits) -> p
     10) echo encryption;; 11) echo signal;; ff) echo other;; *) echo "class $1";;
     esac
 }
+# driver(): in /sys, a device that a driver is working has a "driver" link; its last part is the driver's name.
+# No link: NONE (our build has no driver for it).
 driver() { [ -L "$1/driver" ] && basename "$(readlink "$1/driver")" || echo NONE; }
 
 {
 echo "# hardware.conf: bus  id  kind  vendor:device  driver (NONE = no driver in our build)"
+# PCI devices (inside the laptop): read class, vendor and device ids ("0x8086" -> cut -c3- drops "0x").
 for d in "$SYS"/bus/pci/devices/*; do
     [ -e "$d/vendor" ] || continue
     c=$(cut -c3-4 "$d/class"); v=$(cut -c3- "$d/vendor"); p=$(cut -c3- "$d/device")
     echo "pci ${d##*/} $(kind "$c" | tr ' ' '_') $v:$p $(driver "$d")"
 done
+# USB devices: only entries with an idVendor are real devices (others are hubs' inner parts).
+# The product name's spaces become '_' so the table stays one word per column.
 for d in "$SYS"/bus/usb/devices/*; do
     [ -e "$d/idVendor" ] || continue
     name=$(cat "$d/product" 2>/dev/null | tr ' ' '_'); [ -n "$name" ] || name=usb
@@ -32,8 +41,11 @@ done
 # Firmware the kernel asked for and couldn't find.
 { [ -n "$KLOG" ] && cat "$KLOG" || dmesg 2>/dev/null; } |
     sed -n 's/.*Direct firmware load for \([^ ]*\) failed.*/firmware \1 missing - NONE/p' | sort -u
+# Everything in the { } above is written to a new file first and then renamed over the old one,
+# so a reader never sees a half-written table.
 } > "$OUT.new" && mv "$OUT.new" "$OUT"
 
+# --rows: the table as Lantern rows, then stop. Otherwise: a lined-up table, then a count of NONE lines.
 if [ -n "$ROWS" ]; then
     grep -v '^#' "$OUT" | while read -r bus id kind ids drv; do
         echo "show|$kind ($bus $id)|$drv|| ids $ids"; done

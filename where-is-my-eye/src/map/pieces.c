@@ -10,12 +10,19 @@
          needs: certificates-2025 busybox-1.37.0   (other pieces it uses while running)
    So any file's path says which piece owns it, and the notes say how the pieces are glued together.
      mask breaks NAME [SAVE]   which pieces need NAME: what breaks if you swap or remove it */
+// HOW THIS FILE FITS IN: the helpers every "our own map" command uses: note_read (one note),
+// pieces_each (every piece), piece_here (is a piece folder there?), and mask breaks.
+// ROOT is "" for the running system, or a save's folder (/saves/NAME) to look inside that save.
 #include <dirent.h>
 #include <stdio.h>
 #include <string.h>
 #include "../mask.h"
 
 /* Read the note of the piece in FOLDER (like curl-8.17.0) under ROOT ("" or a save). 0 = read. */
+// note_read(): wipe the note, remember the folder name, open ROOT/pieces/FOLDER/piece.
+// Then for every line, compare its start with each known key ("name: ", "version: " ...);
+// when one matches, the rest of the line is stored in that field. Unknown lines are ignored,
+// and if a key appears twice the last one wins. Returns 1 if there's no note file.
 int note_read(const char *root, const char *folder, struct note *n)
 {
     char path[PATH], line[LINE];
@@ -43,6 +50,9 @@ int note_read(const char *root, const char *folder, struct note *n)
 }
 
 /* Call EACH for every piece under ROOT. Returns how many pieces there are, or -1 if there's no /pieces. */
+// pieces_each(): open the pieces folder; if it doesn't exist return -1 (callers read that as "no map here").
+// For every entry not starting with '.': read its note (or, if there is none, use the folder name as the name)
+// and call EACH with it. EACH is a function given by the caller, so the same walk serves map, breaks, rooms, strays.
 int pieces_each(const char *root, void (*each)(const struct note *n, void *data), void *data)
 {
     char dir[PATH];
@@ -75,6 +85,8 @@ int piece_here(const char *root, const char *folder)
 }
 
 /* Does the list LIST (space-separated NAME-VERSION) mention the piece called NAME (any version)? */
+// mentions(): does a space-separated list (like "busybox-1.37.0 certificates-2025") name the piece NAME?
+// A word matches if it IS the name, or starts with NAME followed by '-' (any version).
 static int mentions(const char *list, const char *name)
 {
     char copy[LINE];
@@ -87,6 +99,9 @@ static int mentions(const char *list, const char *name)
 }
 
 struct ask { const char *name; int found; };
+// needs_it(): called for every piece by pieces_each. If that piece's "needs" names our piece, print it
+// (it would break while running); if its "built-with" names it, print it (it needs a rebuild).
+// found counts how many were printed.
 static void needs_it(const struct note *n, void *data)
 {
     struct ask *a = data;
@@ -96,6 +111,8 @@ static void needs_it(const struct note *n, void *data)
         printf("  %-28s was built with it (rebuild it after a swap)\n", n->folder), a->found++;
 }
 
+// mask breaks NAME [SAVE]: with a SAVE, root becomes that save's folder so its pieces are checked instead.
+// If no piece names NAME at all, it says "nothing else uses it".
 int cmd_breaks(int argc, char **argv)
 {
     char root[PATH] = "";

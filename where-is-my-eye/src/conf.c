@@ -1,11 +1,15 @@
 /* conf.c: a save's permissions, in /saves/NAME.conf.
    A plain file of  key = value  lines that you can read and edit yourself. */
+// HOW THIS FILE FITS IN: every save has a small permissions file next to it (/saves/NAME.conf).
+// mask save writes it, mask set changes it, mask list/info/load/room read it.
+// It lives OUTSIDE the save on purpose, so a program running inside a save can't give itself more rights.
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 #include "mask.h"
 
 /* A new save starts closed: booted directly, no network or USB in rooms, nothing shared. */
+// conf_defaults(): first wipe the record to all zeros (memset), then fill in the safe starting values.
 void conf_defaults(struct save_conf *c)
 {
     memset(c, 0, sizeof *c);
@@ -23,6 +27,8 @@ static int one_of(const char *value, const char *a, const char *b)
 }
 
 /* A size: a number with K, M, G or T after it, or "none". */
+// valid_size(): "none" is fine. Otherwise: must start with a digit, skip all digits,
+// then exactly one letter K, M, G or T must follow and nothing after it. So "20G" yes, "20GB" or "G" no.
 static int valid_size(const char *v)
 {
     if (strcmp(v, "none") == 0)
@@ -35,6 +41,10 @@ static int valid_size(const char *v)
 }
 
 /* Set one key, checking the value. Returns 0 when it was accepted. */
+// conf_set(): the one gatekeeper for permission values. Each key only accepts its own words:
+// load: direct or room; network and usb: on or off; folders: anything without a space;
+// size: as valid_size says; made: anything (it's a date). Anything else is refused with a message.
+// Both mask set and reading the file go through here, so a bad hand-edit is also refused (and the safe default stays).
 int conf_set(struct save_conf *c, const char *key, const char *value)
 {
     if (strcmp(key, "load") == 0 && one_of(value, "direct", "room"))
@@ -55,6 +65,8 @@ int conf_set(struct save_conf *c, const char *key, const char *value)
 }
 
 /* Read /saves/NAME.conf. A missing file gives the defaults. */
+// conf_read(): start from the defaults, then read the file line by line on top of them.
+// If the file is missing, the defaults stay and it returns 1 (most callers don't mind).
 int conf_read(const char *name, struct save_conf *c)
 {
     char path[PATH], line[LINE];
@@ -71,8 +83,10 @@ int conf_read(const char *name, struct save_conf *c)
         char *hash = strchr(line, '#');
         if (hash)
             *hash = '\0';
+        // The "made" line is read first and whole (to the end of the line), because a date has a space in it.
         if (sscanf(line, " made = %63[^\n]", c->made) == 1)
             continue;   /* the date has a space in it, so it's read whole */
+        // Every other line: a lowercase key, '=', and one word. Then conf_set() checks and stores it.
         if (sscanf(line, " %63[a-z] = %1023s", key, value) == 2)
             conf_set(c, key, value);
     }
@@ -81,6 +95,8 @@ int conf_read(const char *name, struct save_conf *c)
 }
 
 /* Write /saves/NAME.conf, with a note beside each line. */
+// conf_write(): with -n only say what would be written. Otherwise rewrite the whole file,
+// with a short note after each value (%-10s pads the value so the notes line up).
 int conf_write(const char *name, const struct save_conf *c)
 {
     char path[PATH];
