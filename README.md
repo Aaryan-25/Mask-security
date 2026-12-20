@@ -24,6 +24,7 @@ Each lives in its own place:
 | Get pieces (built: `simple-trick/mask-get`, as `mask get NAME`), two ways: **download from GitHub** (built there, the finished folder put in place) or **build on the system** (the same recipe, with our own compiler). Either way the piece gets its folder and its note, which says where it was built. Today this is done on GitHub by `golem/scratch/make.sh`, with a borrowed compiler (the seed) | golem repo, `scratch/` (for now) |
 | Pieces list (built): `pieces.conf`, one line per piece: where it comes from, its version, where it's built | next to `rooms.conf` |
 | Lantern page for pieces (built: PIECES tab in `planned/lantern/mask.conf`): type a piece's name to get it ("Build here" comes with the compiler piece); a list of every piece with where it's from, where it was built, its type and permissions; tap one to see its note and change its switches. A new piece starts as unknown (locked down) | Lantern, reading `pieces.conf` and `rooms.conf` |
+| Hardware check (built: `simple-trick/mask-hardware`, as `mask hardware`): every device the kernel sees, its kind and ids, and the driver working it or NONE; firmware the kernel couldn't find. Table: `/data/mask/hardware.conf`, written at every start-up; Lantern's HARDWARE tab | here |
 | Diagnostics | to be defined |
 
 ## Folders here

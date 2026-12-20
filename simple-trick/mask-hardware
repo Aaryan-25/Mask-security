@@ -1,0 +1,46 @@
+#!/bin/sh
+# mask-hardware (mask hardware): Simple Trick: what this computer has, and whether our build covers it.
+#   mask hardware          every device the kernel sees (PCI and USB), its kind, its ids, and the driver
+#                          working it, or NONE; then any firmware the kernel asked for and couldn't find.
+#                          Written as a table to /data/mask/hardware.conf (Mask's own data folder).
+#   mask hardware --rows   the same, as Lantern rows
+# Tests point SYS at a pretend /sys and KLOG at a pretend kernel log.
+SYS=${SYS:-/sys}; OUT=${MASK_HARDWARE:-/data/mask/hardware.conf}; KLOG=${KLOG:-}
+ROWS=; [ "${1:-}" = --rows ] && ROWS=1
+
+kind() {                                   # PCI class (first 2 hex digits) -> plain words
+    case "$1" in
+    01) echo storage;; 02) echo network;; 03) echo screen;; 04) echo sound/video;; 06) echo bridge;;
+    07) echo serial;; 08) echo system;; 09) echo input;; 0c) echo usb/bus;; 0d) echo wireless;;
+    10) echo encryption;; 11) echo signal;; ff) echo other;; *) echo "class $1";;
+    esac
+}
+driver() { [ -L "$1/driver" ] && basename "$(readlink "$1/driver")" || echo NONE; }
+
+{
+echo "# hardware.conf: bus  id  kind  vendor:device  driver (NONE = no driver in our build)"
+for d in "$SYS"/bus/pci/devices/*; do
+    [ -e "$d/vendor" ] || continue
+    c=$(cut -c3-4 "$d/class"); v=$(cut -c3- "$d/vendor"); p=$(cut -c3- "$d/device")
+    echo "pci ${d##*/} $(kind "$c" | tr ' ' '_') $v:$p $(driver "$d")"
+done
+for d in "$SYS"/bus/usb/devices/*; do
+    [ -e "$d/idVendor" ] || continue
+    name=$(cat "$d/product" 2>/dev/null | tr ' ' '_'); [ -n "$name" ] || name=usb
+    echo "usb ${d##*/} $name $(cat "$d/idVendor"):$(cat "$d/idProduct") $(driver "$d")"
+done
+# Firmware the kernel asked for and couldn't find.
+{ [ -n "$KLOG" ] && cat "$KLOG" || dmesg 2>/dev/null; } |
+    sed -n 's/.*Direct firmware load for \([^ ]*\) failed.*/firmware \1 missing - NONE/p' | sort -u
+} > "$OUT.new" && mv "$OUT.new" "$OUT"
+
+if [ -n "$ROWS" ]; then
+    grep -v '^#' "$OUT" | while read -r bus id kind ids drv; do
+        echo "show|$kind ($bus $id)|$drv|| ids $ids"; done
+    exit 0
+fi
+grep -v '^#' "$OUT" | while read -r bus id kind ids drv; do printf '  %-4s %-14s %-24s %-10s %s\n' "$bus" "$id" "$kind" "$ids" "$drv"; done
+none=$(grep -v '^#' "$OUT" | grep -c ' NONE$')
+echo
+[ "$none" -eq 0 ] && echo "Every device has a driver, and no firmware is missing. (Table: $OUT)" ||
+    echo "$none without a driver or firmware (marked NONE): our build doesn't cover them yet. (Table: $OUT)"

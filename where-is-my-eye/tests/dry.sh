@@ -196,6 +196,24 @@ echo tampered >> "$G4/rel/hello-2.tar.gz"; rm -rf "$G4/sys/pieces/hello-2"
 expect "doesn't match its fingerprint"       ./mask get hello
 unset GOLEM_RELEASES MASK_ROOT
 
+# Simple Trick: mask hardware, on a pretend /sys and kernel log.
+H="$T/hw"; mkdir -p "$H/sys/bus/pci/devices/0000:00:02.0" "$H/sys/bus/pci/devices/0000:01:00.0" "$H/sys/bus/usb/devices/1-1" "$H/sys/bus/pci/drivers/i915"
+printf '0x030000\n' > "$H/sys/bus/pci/devices/0000:00:02.0/class"; printf '0x8086\n' > "$H/sys/bus/pci/devices/0000:00:02.0/vendor"; printf '0x5a85\n' > "$H/sys/bus/pci/devices/0000:00:02.0/device"
+ln -s ../../../bus/pci/drivers/i915 "$H/sys/bus/pci/devices/0000:00:02.0/driver"
+printf '0x028000\n' > "$H/sys/bus/pci/devices/0000:01:00.0/class"; printf '0x14c3\n' > "$H/sys/bus/pci/devices/0000:01:00.0/vendor"; printf '0x7961\n' > "$H/sys/bus/pci/devices/0000:01:00.0/device"
+printf '0bda\n' > "$H/sys/bus/usb/devices/1-1/idVendor"; printf '58c2\n' > "$H/sys/bus/usb/devices/1-1/idProduct"; printf 'Webcam\n' > "$H/sys/bus/usb/devices/1-1/product"
+printf '[ 2.1] mt7921e 0000:01:00.0: Direct firmware load for mediatek/WIFI_RAM_CODE_MT7961_1.bin failed with error -2\n' > "$H/klog"
+export SYS="$H/sys" KLOG="$H/klog" MASK_HARDWARE="$H/hardware.conf"
+expect "screen"                              ./mask hardware
+expect "8086:5a85  i915"                     ./mask hardware
+expect "14c3:7961  NONE"                     ./mask hardware
+expect "Webcam"                              ./mask hardware
+expect "mediatek/WIFI_RAM_CODE_MT7961_1.bin" ./mask hardware
+expect "3 without a driver or firmware"      ./mask hardware
+expect "pci 0000:00:02.0 screen 8086:5a85 i915" cat "$H/hardware.conf"
+expect "show|network (pci 0000:01:00.0)|NONE" ./mask hardware --rows
+unset SYS KLOG MASK_HARDWARE
+
 expect "no command called"                       ./mask -n fly
 
 echo "$passed passed, $failed failed"

@@ -22,6 +22,7 @@ static int usage(void)
          "  mask map [SAVE]                               every program in the system, biggest first\n"
          "  mask pieces [SAVE]                            every piece of the OS, and what it is now\n"
          "  mask get NAME [--here]                        get a piece built on GitHub, into its folder\n"
+         "  mask hardware [--rows]                        every device, and whether our build has its driver\n"
          "  mask run PROGRAM [ARGS]                       run a program in its room (only what it may touch)\n"
          "  mask rooms [--rows]                           every piece's room (type, network, usb, shared)\n"
          "  mask refused [--rows]                         the newest refusals\n"
@@ -36,14 +37,15 @@ static int usage(void)
     return 0;
 }
 
-/* mask get: Simple Trick's script (mask-get, installed next to mask). */
-static int cmd_get(int argc, char **argv)
+/* mask get, mask hardware: Simple Trick's scripts (mask-get, mask-hardware), installed next to mask. */
+static int simple_trick(const char *script, char **argv)
 {
-    (void)argc;
-    argv[0] = "mask-get";
-    execvp("mask-get", argv);
-    return fail("mask-get isn't installed (it comes with Mask: simple-trick/mask-get)");
+    argv[0] = (char *)script;
+    execvp(script, argv);
+    return fail("%s isn't installed (it comes with Mask: simple-trick/%s)", script, script);
 }
+static int cmd_get(int argc, char **argv)      { (void)argc; return simple_trick("mask-get", argv); }
+static int cmd_hardware(int argc, char **argv) { (void)argc; return simple_trick("mask-hardware", argv); }
 
 int main(int argc, char **argv)
 {
@@ -52,7 +54,7 @@ int main(int argc, char **argv)
         { "info",   cmd_info   }, { "set",    cmd_set    }, { "load", cmd_load },
         { "delete", cmd_delete }, { "where", cmd_where },
         { "source", cmd_source }, { "changes", cmd_changes }, 
-        { "map", cmd_map }, { "pieces", cmd_pieces }, { "breaks", cmd_breaks }, { "strays", cmd_strays }, { "run", cmd_run }, { "get", cmd_get }, { "rooms", cmd_rooms }, { "refused", cmd_refused },
+        { "map", cmd_map }, { "pieces", cmd_pieces }, { "breaks", cmd_breaks }, { "strays", cmd_strays }, { "run", cmd_run }, { "get", cmd_get }, { "hardware", cmd_hardware }, { "rooms", cmd_rooms }, { "refused", cmd_refused },
     };
 
     /* -n and -y can come before the command. */
