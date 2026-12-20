@@ -22,8 +22,6 @@ static int usage(void)
          "  mask map [SAVE]                               every program in the system, biggest first\n"
          "  mask pieces [SAVE]                            every piece of the OS, and what it is now\n"
          "\n"
-         "  mask task [show]                              show Claude's task, and run it if you say y\n"
-         "  mask report [FILE] | setup                    send a report to your reports repo (setup: the token)\n"
          "\n"
          "  -n   only show what would run   -v   show each command as it runs   -y   yes to every question\n"
          "\n"
@@ -38,9 +36,8 @@ int main(int argc, char **argv)
         { "setup",  cmd_setup  }, { "save",   cmd_save   }, { "list", cmd_list },
         { "info",   cmd_info   }, { "set",    cmd_set    }, { "load", cmd_load },
         { "delete", cmd_delete }, { "room",   cmd_room   }, { "where", cmd_where },
-        { "source", cmd_source }, { "changes", cmd_changes }, { "task", cmd_task },
+        { "source", cmd_source }, { "changes", cmd_changes }, 
         { "map", cmd_map }, { "pieces", cmd_pieces },
-        { "report", cmd_report },
     };
 
     /* -n and -y can come before the command. */

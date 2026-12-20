@@ -32,8 +32,6 @@ mask changes SAVE [OTHER]                     every file made, changed, moved or
 mask map [SAVE]                               every program in the system, biggest first
 mask pieces [SAVE]                            every piece of the OS (golem3/pieces.txt), and what it is now
 
-mask task [show]                              show Claude's task, and run it only if you type y
-mask report [FILE] | setup                    send a report to your reports repo (setup: your GitHub token, once)
 ```
 `mask load --quick` loads the newest quick save (F9 in Lantern).
 
@@ -61,14 +59,10 @@ A program can write anywhere. `mask changes` finds all of it: quick save, run th
 Loading the save from before takes it all away again. (Folders that are their own subvolumes, like a separate
 `/home`, aren't in a save, so they don't show.)
 
-## Tasks and reports (working with Claude)
+## Tasks and reports
 
-Claude writes a task (the exact commands) into your private repo, `golem-reports`, as `task/next.sh`.
-`doas mask task` downloads it, **shows it to you whole**, and runs it only if you type `y`. Its fingerprint is
-checked, so a task changed after you read it never runs. What it printed goes back as a report
-(`reports/DATE_HOST.txt`), and Claude reads it. Nothing ever runs on its own.
-`doas mask report setup` keeps your GitHub token once (in `/etc/mask/github-token`, root only; it's handed to
-curl through a file, never on the command line). The repo is `reports` in mask.conf.
+These moved to their own program, Carapace Scavenger (`carapace task`, `carapace report`,
+`carapace-update`): github.com/Aaryan-25/Carapace-Scavenger. Mask is the map and the saves.
 
 ## Root, with doas
 
@@ -112,7 +106,7 @@ that kernel and initrd with `gnu.system=` and `gnu.load=` pointing at the save's
 
 ```
 guix shell gcc-toolchain make -- make        # build (on Guix)
-guix shell gcc-toolchain make -- make test   # every command in -n mode, and task/report against a pretend GitHub
+guix shell gcc-toolchain make -- make test   # every command in -n mode
 sudo sh tests/real.sh                        # saves, size limits and changes on a real btrfs test disk
 sudo make install                            # mask to /usr/local/bin
 sudo cp mask.conf /etc/mask.conf
@@ -171,9 +165,6 @@ src/map/where.c         mask where
 src/map/source.c        mask source
 src/map/changes.c       mask changes
 src/map/map.c           mask map
-src/remote/github.c     the door to your reports repo (curl, the token, base64)
-src/remote/task.c       mask task
-src/remote/report.c     mask report
 guix/mask-ready.scm     what your Guix config needs
 lantern/mask.conf       the SAVES tab for Lantern
 tests/dry.sh            make test

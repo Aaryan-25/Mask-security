@@ -33,8 +33,6 @@ struct settings {
     char initrd[PATH];   /* a save's initrd, for rooms                    */
     char memory[32];     /* a room's memory, in MB                        */
     char display[32];    /* how a room's screen is shown                  */
-    char reports[LINE];  /* the reports repo, OWNER/NAME (tasks and reports) */
-    char github[LINE];   /* GitHub's API address                          */
 };
 extern struct settings S;
 int  settings_load(void);
@@ -86,8 +84,6 @@ int cmd_source(int argc, char **argv);   /* map/source.c      */
 int cmd_changes(int argc, char **argv);  /* map/changes.c     */
 int cmd_map(int argc, char **argv);      /* map/map.c         */
 int cmd_pieces(int argc, char **argv);   /* map/map.c         */
-int cmd_task(int argc, char **argv);     /* remote/task.c     */
-int cmd_report(int argc, char **argv);   /* remote/report.c   */
 int room_run(const char *name, const struct save_conf *c, int keep);
 int inside(const char *root, const char *path, char *guest);   /* room/inside.c */
 

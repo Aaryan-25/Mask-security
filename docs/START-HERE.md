@@ -56,7 +56,7 @@ doas make install                               # /usr/local/bin/mask
 doas cp mask.conf /etc/mask.conf
 doas /usr/local/bin/mask setup                  # /saves, and space limits
 doas /usr/local/bin/mask save mainframe         # the save that's never deleted
-doas /usr/local/bin/mask report setup           # your GitHub token, for tasks and reports
+doas /usr/local/bin/carapace report setup       # your GitHub token, for tasks and reports (Carapace Scavenger)
 ```
 Add `/usr/local/bin` to your PATH (Guix doesn't by itself).
 
@@ -90,4 +90,4 @@ source, Ctrl+Alt+S makes a quick save.
 - `doas mask room mainframe`: the mainframe opens in a sealed window. Close it.
 - `doas mask load mainframe`, restart: the first real test that Guix boots the save Mask picks.
 
-Send what happened as a report (`doas mask report`), and Claude takes it from there.
+Send what happened as a report (`doas carapace report`), and Claude takes it from there.
