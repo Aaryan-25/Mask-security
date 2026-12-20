@@ -91,7 +91,6 @@ printf '# test\n## The base\nF10 | Basic commands | coreutils + bash | BusyBox |
 expect "== The base"                                       env MASK_PIECES="$T/pieces.txt" ./mask pieces guixsave
 expect "now:   grep 3.11"                                  env MASK_PIECES="$T/pieces.txt" ./mask pieces guixsave
 expect "coreutils (not on this system)"                    env MASK_PIECES="$T/pieces.txt" ./mask pieces guixsave
-expect "later: BusyBox"                                    env MASK_PIECES="$T/pieces.txt" ./mask pieces guixsave
 expect "now:   (missing)"                                  env MASK_PIECES="$T/pieces.txt" ./mask pieces guixsave
 expect "no list of pieces"                                 env MASK_PIECES="$T/none" ./mask pieces guixsave
 

@@ -159,9 +159,9 @@ int cmd_map(int argc, char **argv)
 }
 
 /* ---- mask pieces [SAVE]: every piece of the OS (pieces.txt), with what is installed for it now ----
-   pieces.txt lines:  id | what it does | now | later | needs | guix: name,name
+   pieces.txt lines:  id | what it does | now | needs | guix: name,name
    For each piece, the Guix programs behind it are found on this system (or the save): version and size.
-   So every pre-made piece is on the map, and the "later" column says what it can be swapped for. */
+   So every pre-made piece is on the map, ready to be read or swapped one day. */
 static void show_piece(char *line)
 {
     char *field[8] = { 0 }, *guix = NULL, size[16];
@@ -173,7 +173,7 @@ static void show_piece(char *line)
         while (e > f && (e[-1] == ' ' || e[-1] == '\n')) *--e = '\0';
         if (!strncmp(f, "guix: ", 6)) guix = f + 6; else field[n++] = f;
     }
-    if (n < 4)
+    if (n < 3)
         return;
     printf("%-4s %s\n", field[0], field[1]);
     if (guix) {
@@ -193,7 +193,6 @@ static void show_piece(char *line)
     } else {
         printf("       now:   %s\n", field[2]);
     }
-    printf("       later: %s\n", field[3]);
 }
 
 int cmd_pieces(int argc, char **argv)
