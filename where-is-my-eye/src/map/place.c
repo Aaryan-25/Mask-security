@@ -54,18 +54,18 @@ static void piece_item(struct place *p)
 {
     size_t len = strlen(S.pieces);
     const char *base, *end;
-    char root[PATH] = "";
+    char root[PATH] = "", folder[LINE];
     struct note n;
 
     if (strncmp(p->guest, S.pieces, len) != 0 || p->guest[len] != '/')
         return;
     base = p->guest + len + 1;
     end = strchr(base, '/');
-    snprintf(n.folder, sizeof n.folder, "%.*s", end ? (int)(end - base) : (int)strlen(base), base);
-    snprintf(p->item, sizeof p->item, "%s/%s", S.pieces, n.folder);
+    snprintf(folder, sizeof folder, "%.*s", end ? (int)(end - base) : (int)strlen(base), base);
+    snprintf(p->item, sizeof p->item, "%s/%s", S.pieces, folder);
     if (p->save[0])
         save_path(root, p->save);
-    if (note_read(root, n.folder, &n) == 0) {
+    if (note_read(root, folder, &n) == 0) {
         snprintf(p->name, sizeof p->name, "%s", n.name);
         snprintf(p->version, sizeof p->version, "%s", n.version);
     }

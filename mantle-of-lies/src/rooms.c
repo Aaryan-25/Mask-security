@@ -95,7 +95,7 @@ int rooms_load(const char *root)
 
 static struct entry *find(const char *kind, const char *name)
 {
-    for (int i = 0; i < n; i++)
+    for (int i = n - 1; i >= 0; i--)                  /* the last line about it wins */
         if (!strcmp(e[i].kind, kind) && !strcmp(e[i].name, name))
             return &e[i];
     return NULL;

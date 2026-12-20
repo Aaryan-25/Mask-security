@@ -21,6 +21,13 @@ Each piece writes only in its own data folder, `/data/NAME/`; a few may use `/sh
 - `mask strays` lists every file no piece owns (data of a piece that isn't here, a shared folder not in the list,
   anything outside the pieces)
 
+## Built (step 2): the rooms
+`mask run PROGRAM [ARGS]` starts a program in its room, held by the kernel's own fence (Landlock):
+it can read and run its own piece and the pieces its note says it needs; it can write only in `/data/NAME`
+(and `/shared` if allowed); TCP network only with `network = yes`; USB only with `usb = yes`.
+Everything else is refused by the kernel. After the program ends, the kernel's notes about what it refused
+are written to the refusal log (`/data/mask/refused.log`). This needs a kernel with Landlock and audit
+(`audit=1` at start-up). Admin pieces run as they are. `mask -n run PROGRAM` shows the room without running it.
+
 ## Next
-- step 2: the rooms themselves (`mask run`), refusals logged
 - step 3: rooms on the map, and Lantern pages for the rules and the refusals

@@ -112,6 +112,7 @@ int  rooms_types(char names[][32], int max);     /* the types, in rooms.conf's o
 const char *rooms_shared(void);                  /* the folders inside /shared */
 const char *rooms_running(void);                 /* places made while running: never strays */
 const char *rooms_log(void);                     /* where refusals are written */
+int  cmd_run(int argc, char **argv);             /* ../mantle-of-lies/src/run.c: a program in its room */
 int inside(const char *root, const char *path, char *guest);   /* map/inside.c */
 
 #endif

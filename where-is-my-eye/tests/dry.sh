@@ -140,6 +140,33 @@ expect "/bin/odd"                            ./mask strays ours
 expect "4 file(s) off the map"               ./mask strays ours
 expect "no pieces on the map"                ./mask strays homework
 
+# Mantle of Lies step 2: mask run, a program in its room (the kernel's Landlock fence).
+R="$T/roomtest"
+mkdir -p "$R/pieces/tryit-1/bin" "$R/pieces/helper-1" "$R/bin" "$R/data" "$R/shared/documents" "$R/etc"
+printf '#include <stdio.h>\nint main(int c, char **v) { FILE *f = fopen(v[1], c > 2 ? "w" : "r"); printf("%%s %%s\\n", v[1], f ? "ok" : "refused"); return !f; }\n' > "$T/try.c"
+if gcc -static -o "$R/pieces/tryit-1/bin/try" "$T/try.c" 2>/dev/null; then
+    ln -s "$R/pieces/tryit-1/bin/try" "$R/bin/try"
+    echo hi > "$R/pieces/helper-1/readme"; echo secret > "$R/etc/secret"
+    printf 'name: tryit\nversion: 1\nwhat: a test\nneeds: helper-1\n' > "$R/pieces/tryit-1/piece"
+    printf '[log]\nrefused = %s/data/refused.log\n[type program] room = yes network = no shared = no\n[piece tryit] type = program\n' "$R" > "$R/rooms.conf"
+    printf 'pieces = %s/pieces\nrooms = %s/rooms.conf\ndata = %s/data\nshared = %s/shared\n' "$R" "$R" "$R" "$R" > "$R/mask.conf"
+    export MASK_CONF="$R/mask.conf"
+    expect "tryit's room (program): network off" ./mask -n run "$R/bin/try"
+    expect "read   $R/pieces/helper-1   (it needs this)" ./mask -n run "$R/bin/try"
+    expect "write  $R/data/tryit   (its data folder)" ./mask -n run "$R/bin/try"
+    expect "notes ok"                        ./mask run "$R/bin/try" "$R/data/tryit/notes" w
+    expect "readme ok"                       ./mask run "$R/bin/try" "$R/pieces/helper-1/readme"
+    expect "secret refused"                  ./mask run "$R/bin/try" "$R/etc/secret"
+    expect "sneaky refused"                  ./mask run "$R/bin/try" "$R/etc/sneaky" w
+    expect "x refused"                       ./mask run "$R/bin/try" "$R/shared/documents/x" w
+    printf '[piece tryit] type = program shared = yes\n' >> "$R/rooms.conf"
+    expect "x ok"                            ./mask run "$R/bin/try" "$R/shared/documents/x" w
+    expect "isn't a program from our pieces" ./mask run /bin/sh
+    export MASK_CONF="$T/mask.conf"
+else
+    echo "(no static C compiler here: room tests skipped)"
+fi
+
 expect "no command called"                       ./mask -n fly
 
 echo "$passed passed, $failed failed"
