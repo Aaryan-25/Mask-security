@@ -11,8 +11,7 @@ static int usage(void)
          "  mask list                                     every save\n"
          "  mask info NAME                                one save: permissions and space used\n"
          "  mask set NAME KEY VALUE                       change a permission\n"
-         "  mask load NAME                                load it (boot it, or a sealed room)\n"
-         "  mask room NAME [--keep]                       run it in a sealed QEMU room\n"
+         "  mask load NAME                                load it (it boots next)\n"
          "  mask delete NAME                              remove it\n"
          "  mask setup                                    first time: make the saves place\n"
          "\n"
@@ -35,7 +34,7 @@ int main(int argc, char **argv)
     struct { const char *name; int (*fn)(int, char **); } commands[] = {
         { "setup",  cmd_setup  }, { "save",   cmd_save   }, { "list", cmd_list },
         { "info",   cmd_info   }, { "set",    cmd_set    }, { "load", cmd_load },
-        { "delete", cmd_delete }, { "room",   cmd_room   }, { "where", cmd_where },
+        { "delete", cmd_delete }, { "where", cmd_where },
         { "source", cmd_source }, { "changes", cmd_changes }, 
         { "map", cmd_map }, { "pieces", cmd_pieces },
     };

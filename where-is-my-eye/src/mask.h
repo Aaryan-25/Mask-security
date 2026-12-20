@@ -78,13 +78,11 @@ int cmd_info(int argc, char **argv);     /* saves/info.c      */
 int cmd_set(int argc, char **argv);      /* saves/set.c       */
 int cmd_load(int argc, char **argv);     /* saves/load.c      */
 int cmd_delete(int argc, char **argv);   /* saves/delete.c    */
-int cmd_room(int argc, char **argv);     /* room/quarantine.c */
 int cmd_where(int argc, char **argv);    /* map/where.c       */
 int cmd_source(int argc, char **argv);   /* map/source.c      */
 int cmd_changes(int argc, char **argv);  /* map/changes.c     */
 int cmd_map(int argc, char **argv);      /* map/map.c         */
 int cmd_pieces(int argc, char **argv);   /* map/map.c         */
-int room_run(const char *name, const struct save_conf *c, int keep);
-int inside(const char *root, const char *path, char *guest);   /* room/inside.c */
+int inside(const char *root, const char *path, char *guest);   /* map/inside.c */
 
 #endif

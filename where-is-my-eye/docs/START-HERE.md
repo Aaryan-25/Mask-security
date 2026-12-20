@@ -34,7 +34,7 @@ step 3 adds to it.
 
 ## 3. Make Guix ready for Mask
 
-Open `/etc/config.scm` and add the five parts of `guix/mask-ready.scm` (in this repo):
+Open `/etc/config.scm` and add the five parts of `planned/guix/mask-ready.scm` (in this repo):
 
 1. the 9p modules in the initrd (rooms)
 2. the root file system with no `subvol=`, and `(mount-may-fail? #t)` on every other disk line
@@ -68,7 +68,7 @@ guix shell gcc-toolchain make pkg-config sdl3 mesa -- make
 doas make install
 lantern-machine                                 # your machines; pick this laptop's
 ```
-Copy Mask's `lantern/mask.conf` to `~/.config/shadow/lantern.d/` for the SAVES tab, F5 and F9.
+Copy Mask's `planned/lantern/mask.conf` to `~/.config/shadow/lantern.d/` for the SAVES tab, F5 and F9.
 *(Gap: the Dell and Asus settings files are still the Arch and Void ones; Guix versions come after the task 9
 reports. The Lantern desktop (compositor) also needs wlroots, not covered here yet.)*
 

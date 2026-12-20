@@ -73,7 +73,7 @@ int cmd_load(int argc, char **argv)
     conf_read(argv[1], &c);
 
     if (strcmp(c.load, "room") == 0)
-        return room_run(argv[1], &c, 0);
+        return fail("'%s' is set to open as a room, and rooms are planned, not built yet: mask set %s load direct", argv[1], argv[1]);
 
     if (is_running(path))
         return say("'%s' is already the running save", argv[1]), 0;
