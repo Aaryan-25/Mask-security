@@ -216,7 +216,9 @@ expect "new"                                 sh -c "cat '$G4/sys/pieces/hello-2/
 expect "No such file"                        ls "$G4/sys/pieces/hello-1"
 expect "already here: hello-2"               ./mask get hello
 expect "no piece called nope"                ./mask get nope
-expect "needs the compiler piece"            ./mask get hello --here
+# --here: without gcc it asks for the compiler; with gcc (like GitHub's machines) it gets as far as the recipes
+if command -v gcc >/dev/null; then expect "the release has no recipes" ./mask get hello --here
+else expect "needs the compiler: mask get gcc" ./mask get hello --here; fi
 expect "show|hello|2 (built on github)"      ./mask get --rows
 echo tampered >> "$G4/rel/hello-2.tar.gz"; rm -rf "$G4/sys/pieces/hello-2"
 expect "doesn't match its fingerprint"       ./mask get hello

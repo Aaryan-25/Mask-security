@@ -68,7 +68,7 @@ take_away() {
         [ -d "$old" ] && [ "$(sed -n 's/^name: //p' "$old/piece" 2>/dev/null)" = "$1" ] || continue
         o=${old##*/}
         (cd "$old" && find . ! -type d ! -path ./piece) | sed 's|^\./||' | while read -r rel; do
-            [ "$(readlink "$ROOT/$rel" 2>/dev/null)" = "$PIECES/$o/$rel" ] && rm -f "$ROOT/$rel"; done
+            if [ "$(readlink "$ROOT/$rel" 2>/dev/null)" = "$PIECES/$o/$rel" ]; then rm -f "$ROOT/$rel"; fi; done   # (an if, not &&: a last "no" would stop the whole script)
         rm -rf "$old"; echo "replaced: $o"
     done
 }
@@ -77,6 +77,13 @@ take_away() {
 # make a link at the same place in the system (e.g. /pieces/curl-8.17.0/bin/curl -> /bin/curl).
 # If something is already at that place, stop: it belongs to another piece. Last, make /data/NAME.
 place() {                       # place NAME FOLDER DIR
+    # First, before anything is removed: would any new file land where another piece's file is? (A link into an
+    # older version of this same piece is fine: it's about to be replaced.) If so, stop with nothing changed.
+    clash=$( (cd "$3" && find . ! -type d ! -path ./piece) | sed 's|^\./||' | while read -r rel; do
+        if [ -e "$ROOT/$rel" ] || [ -L "$ROOT/$rel" ]; then
+            case "$(readlink "$ROOT/$rel" 2>/dev/null)" in "$PIECES/$1"-*/*) ;; *) echo "/$rel"; break;; esac
+        fi; done)
+    [ -z "$clash" ] || { echo "mask get: $clash already belongs to another piece (nothing was changed)"; exit 1; }
     take_away "$1"
     mv "$3" "$ROOT$PIECES/$2"
     (cd "$ROOT$PIECES/$2" && find . ! -type d ! -path ./piece) | sed 's|^\./||' | while read -r rel; do

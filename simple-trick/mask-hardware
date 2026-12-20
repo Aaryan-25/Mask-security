@@ -9,6 +9,7 @@
 # It only reads; the one thing it writes is the table file. Order: write the table, then print it.
 # SYS = where the kernel's device list is; OUT = the table file; KLOG = a pretend kernel log (tests only).
 SYS=${SYS:-/sys}; OUT=${MASK_HARDWARE:-/data/mask/hardware.conf}; KLOG=${KLOG:-}
+mkdir -p "$(dirname "$OUT")"                 # its folder may not exist yet on a fresh system
 ROWS=; [ "${1:-}" = --rows ] && ROWS=1
 
 # kind(): the first two hex digits of a PCI device's class say what sort of device it is.
