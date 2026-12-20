@@ -184,6 +184,8 @@ int cmd_run(int argc, char **argv)
         struct room_ruleset attr = { .handled_access_fs = fs_all };
         if (abi >= 4 && !r.network)                    /* network off: no TCP at all */
             attr.handled_access_net = NET_BIND_TCP | NET_CONNECT_TCP;
+        else if (!r.network)                           /* this kernel can't fence the network: say so */
+            fprintf(stderr, "mask: this kernel can't keep %s off the network (needs Landlock 4, Linux 6.7+)\n", p.name);
         // The size passed tells the kernel which version of the ruleset record we're giving it
         // (8 bytes: files only; 16: plus network; 24: plus "scoped").
         ruleset = (int)syscall(SYS_landlock_create_ruleset, &attr, abi >= 6 ? sizeof attr : abi >= 4 ? 16 : 8, 0);
@@ -197,7 +199,7 @@ int cmd_run(int argc, char **argv)
     snprintf(data, sizeof data, "%s/%s", S.data, p.name);
     snprintf(tmp, sizeof tmp, "%s/tmp", data);
     // Make the data folder and its private tmp folder (if they already exist this does nothing).
-    mkdir(data, 0755), mkdir(tmp, 0700);
+    if (!dry_run) mkdir(data, 0755), mkdir(tmp, 0700);   /* a dry run (-n) changes nothing */
     allow(p.item, READ, "(its own piece)");
     snprintf(copy, sizeof copy, "%s", n.needs);
     for (char *w = strtok(copy, " "); w; w = strtok(NULL, " ")) {

@@ -100,14 +100,18 @@ static int source_ours(const struct place *p, const char *home)
     if (!exists(dest)) {
         say("getting the source of %s from %s …", folder, n.source);
         if (!strncmp(n.fingerprint, "git ", 4) || strstr(n.source, ".git") || strstr(n.source, "github.com/")) {
-            if (run("git", "clone", "-q", n.source, dest, NULL))
+            if (run("git", "clone", "-q", n.source, dest, NULL)) {
+                run("rm", "-rf", dest, NULL);
                 return fail("couldn't get %s", n.source);
+            }
             if (!strncmp(n.fingerprint, "git ", 4))
                 run("git", "-C", dest, "checkout", "-q", n.fingerprint + 4, NULL);
         } else {
             snprintf(file, sizeof file, "%s.download", dest);
-            if (run("mkdir", "-p", dest, NULL) || run("curl", "-fsSL", "-o", file, n.source, NULL))
+            if (run("mkdir", "-p", dest, NULL) || run("curl", "-fsSL", "-o", file, n.source, NULL)) {
+                run("rm", "-rf", file, dest, NULL);    /* no empty folder left behind to be trusted next time */
                 return fail("couldn't download %s", n.source);
+            }
             if (!strncmp(n.fingerprint, "sha256 ", 7)) {
                 char *ask[] = { "sha256sum", file, NULL };
                 if (run_capture(ask, sum, sizeof sum) || strncmp(sum, n.fingerprint + 7, 64) != 0) {
@@ -115,8 +119,10 @@ static int source_ours(const struct place *p, const char *home)
                     return fail("the download doesn't match %s's fingerprint: thrown away", folder);
                 }
             }
-            if (run("tar", "-xf", file, "-C", dest, NULL))
+            if (run("tar", "-xf", file, "-C", dest, NULL)) {
+                run("rm", "-rf", file, dest, NULL);
                 return fail("could not unpack %s", file);
+            }
             remove(file);
         }
     }
@@ -168,8 +174,10 @@ int cmd_source(int argc, char **argv)
     /* 3. A packed source (.tar.gz, .tar.xz …): unpack it once, into the cache. */
     snprintf(dest, sizeof dest, "%s/.cache/mask/source/%s%s%s", home ? home : "/tmp",
              p.name, p.version[0] ? "-" : "", p.version);
-    if (!exists(dest) && (run("mkdir", "-p", dest, NULL) || run("tar", "-xf", line, "-C", dest, NULL)))
+    if (!exists(dest) && (run("mkdir", "-p", dest, NULL) || run("tar", "-xf", line, "-C", dest, NULL))) {
+        run("rm", "-rf", dest, NULL);                  /* no half-unpacked folder left behind */
         return fail("could not unpack %s", line);
+    }
     if (lines_known(p.name, p.version) < 0)
         count_lines(dest, p.name, p.version);
     say("%s", dest);
