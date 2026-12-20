@@ -21,7 +21,9 @@ Each lives in its own place:
 | Carapace Scavenger: tasks from Claude (only after your y), reports, carapace-update | github.com/Aaryan-25/Carapace-Scavenger |
 | Needle's map extension: the map panel and the coloured folder tree | github.com/Aaryan-25/needle-terminal, `extensions/map/` |
 | Mask's page for Lantern: the SAVES tab and F5/F9 keys | here, `planned/lantern/mask.conf` |
-| Build from source (planned): fetch each piece's code from its own home (GitHub and so on), build it with our own compiler, put it in its folder with its note. Today this is done on GitHub by `golem/scratch/make.sh`, with a borrowed compiler (the seed) | golem repo, `scratch/` (for now) |
+| Get pieces (planned), two ways: **download from GitHub** (built there, the finished folder put in place) or **build on the system** (the same recipe, with our own compiler). Either way the piece gets its folder and its note, which says where it was built. Today this is done on GitHub by `golem/scratch/make.sh`, with a borrowed compiler (the seed) | golem repo, `scratch/` (for now) |
+| Pieces list (planned): `pieces.conf`, one line per piece: where it comes from, its version, where it's built | next to `rooms.conf` |
+| Lantern page for pieces (planned): paste a GitHub link, then "Download" or "Build here"; a list of every piece with where it's from, where it was built, its type and permissions; tap one to see its note and change its switches. A new piece starts as unknown (locked down) | Lantern, reading `pieces.conf` and `rooms.conf` |
 | Diagnostics | to be defined |
 
 ## Folders here
