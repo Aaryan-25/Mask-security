@@ -30,6 +30,7 @@ mask where FILE                               the map: what a file is and where 
 mask source FILE                              fetch the source of the Guix program it belongs to, ready to read
 mask changes SAVE [OTHER]                     every file made, changed, moved or deleted since SAVE
 mask map [SAVE]                               every program in the system, biggest first
+mask strays [SAVE]                            files no piece owns (off the map)
 mask breaks NAME [SAVE]                       which pieces need NAME (what breaks if it's swapped)
 mask pieces [SAVE]                            every piece of the OS (golem3/pieces.txt), and what it is now
 
@@ -78,7 +79,8 @@ needs: busybox-1.37.0 certificates-2025   other pieces it uses while running
 `mask where FILE` names its piece and reads its note. `mask map` lists every piece and how they're glued together,
 and marks any "needs" pointing to a piece that isn't here (MISSING). `mask breaks NAME` lists the pieces that need
 NAME: what breaks if you swap it. `mask source FILE` downloads the piece's source from its note, checks the
-fingerprint, and unpacks it. When there's no `/pieces` folder, Mask reads Guix as before.
+fingerprint, and unpacks it. `mask strays` lists every file no piece owns; `mask map` groups the pieces by
+type, from the room rules (`../mantle-of-lies/rooms.conf`). When there's no `/pieces` folder, Mask reads Guix as before.
 
 ## Tasks and reports
 

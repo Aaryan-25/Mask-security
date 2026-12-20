@@ -192,6 +192,37 @@ static int links(void)
     return missing ? 1 : 0;
 }
 
+/* Our own pieces, one section per type, biggest first in each; then how they're glued together. */
+static int by_type(void)
+{
+    char types[32][32], size[16];
+    struct room r;
+    int ntypes;
+
+    rooms_load(prefix);
+    ntypes = rooms_types(types, 32);
+    for (int t = 0; t < ntypes; t++) {
+        int shown = 0;
+        for (int i = 0; i < count; i++) {
+            struct prog *p = &progs[i];
+            long long lines = lines_known(p->name, p->version);
+            room_of(p->name, &r);
+            if (strcmp(r.type, types[t]))
+                continue;
+            if (!shown++)
+                printf("%s== %s%s\n%9s  %-28s %-14s %s\n", t ? "\n" : "", types[t],
+                       strcmp(types[t], "unknown") ? "" : " (not in rooms.conf: locked down)",
+                       "size", "piece", "version", "lines of code");
+            human(size, p->bytes);
+            printf("%9s  %-28s %-14s ", size, p->name, p->version);
+            if (p->closed) printf("closed (no code to read)\n");
+            else if (lines >= 0) printf("%lld\n", lines);
+            else printf("-\n");
+        }
+    }
+    return links();
+}
+
 int cmd_map(int argc, char **argv)
 {
     char size[16];
@@ -201,6 +232,8 @@ int cmd_map(int argc, char **argv)
     if (collect(argc > 1 ? argv[1] : NULL))
         return 1;
     qsort(progs, count, sizeof *progs, biggest_first);
+    if (ours)                                          /* our own pieces: grouped by type (rooms.conf) */
+        return by_type();
     printf("%9s  %-28s %-14s %s\n", "size", "program", "version", "lines of code");
     for (int i = 0; i < count; i++) {
         struct prog *p = &progs[i];
@@ -214,8 +247,6 @@ int cmd_map(int argc, char **argv)
         shut += p->closed;
         if (lines >= 0) lines_total += lines, counted++;
     }
-    if (ours)
-        return links();
     human(size, other_bytes);
     printf("%9s  %-28s %lld pieces (profiles, settings, boot files)\n", size, "(made by Guix)", other_items);
     human(size, total + other_bytes);

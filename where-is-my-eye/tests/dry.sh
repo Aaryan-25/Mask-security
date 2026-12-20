@@ -120,6 +120,26 @@ expect "lines of code: 1"                    sh -c "rm -rf '$T/.cache/mask'; HOM
 expect "doesn't match curl-8.17.0's fingerprint" sh -c "rm -rf '$T/.cache/mask'; echo extra >> '$T/curl.tar'; HOME='$T' ./mask source '$O/bin/curl'"
 expect "no pieces on the map"                ./mask breaks curl homework
 
+# Mantle of Lies step 1: rooms.conf (types, exceptions, unknown), data and shared folders, mask strays.
+mkdir -p "$O/pieces/mask-1/etc/mask" "$O/etc/mask" "$O/data/curl" "$O/data/ghost" "$O/shared/documents" "$O/shared/other" "$O/run" "$O/tmp"
+printf 'name: mask\nversion: 1\nwhat: the map\nneeds: busybox-1.37.0\n' > "$O/pieces/mask-1/piece"
+printf '[shared]\nfolders = documents downloads\n[running]\nplaces = /run /tmp\n[type program] room = yes network = no\n[type admin] room = no\n[type data] room = no readonly = yes\n[piece curl] type = program network = yes\n[piece mask] type = admin\n[piece certificates] type = data\n' > "$O/pieces/mask-1/etc/mask/rooms.conf"
+ln -s /pieces/mask-1/etc/mask/rooms.conf "$O/etc/mask/rooms.conf"
+expect "== program"                          ./mask map ours
+expect "== admin"                            ./mask map ours
+expect "== unknown (not in rooms.conf: locked down)" ./mask map ours
+expect "curl                         8.17.0" sh -c "./mask map ours | sed -n '/== program/,/==/p'"
+expect "busybox"                             sh -c "./mask map ours | sed -n '/== unknown/,/How they/p'"
+echo kept > "$O/data/curl/settings"; echo kept > "$O/shared/documents/notes.txt"; echo kept > "$O/run/x"; echo kept > "$O/tmp/y"
+expect "No strays"                           ./mask strays ours
+echo stray > "$O/data/ghost/file"; echo stray > "$O/shared/other/file"; echo stray > "$O/etc/sneaky"; ln -s /etc/elsewhere "$O/bin/odd"
+expect "/data/ghost/file"                    ./mask strays ours
+expect "/shared/other/file"                  ./mask strays ours
+expect "/etc/sneaky"                         ./mask strays ours
+expect "/bin/odd"                            ./mask strays ours
+expect "4 file(s) off the map"               ./mask strays ours
+expect "no pieces on the map"                ./mask strays homework
+
 expect "no command called"                       ./mask -n fly
 
 echo "$passed passed, $failed failed"

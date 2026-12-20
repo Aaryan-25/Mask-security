@@ -6,7 +6,7 @@ CC      ?= cc
 CFLAGS  ?= -O2
 CFLAGS  += -std=c99 -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=700 -Wall -Wextra -Wno-format-truncation
 PREFIX  ?= /usr/local
-SRC      = $(wildcard src/*.c src/saves/*.c src/map/*.c)
+SRC      = $(wildcard src/*.c src/saves/*.c src/map/*.c ../mantle-of-lies/src/*.c)
 
 mask: $(SRC) src/mask.h
 	$(CC) $(CFLAGS) -o $@ $(SRC)

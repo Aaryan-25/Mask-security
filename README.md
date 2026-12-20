@@ -8,7 +8,7 @@ The map and the saves. Every file belongs to a piece (`/pieces/NAME-VERSION/`, w
 `mask map`, `mask breaks`, `mask source`; saves (`mask save`, `load`, `list`, `changes` …).
 Build: `make` (here, or in where-is-my-eye/). Test: `make test`. Details: `where-is-my-eye/README.md`.
 
-## 2. Mantle of Lies (planned)
+## 2. Mantle of Lies (step 1 built: `mantle-of-lies/`)
 Rooms: every program in a room, with only what it may touch. One rules file (`rooms.conf`): types and their
 defaults, each piece's exceptions, one shared folder, refusals logged and shown in Lantern.
 QEMU rooms for heavy cases are kept in `planned/room/`.
@@ -26,5 +26,6 @@ Each lives in its own place:
 ## Folders here
 ```
 where-is-my-eye/   Mask as built and used now
+mantle-of-lies/    the room rules (rooms.conf) and their reader, built into mask
 planned/           kept for later, not built: QEMU rooms, the Lantern page, Guix settings, the laptop check
 ```

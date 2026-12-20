@@ -26,6 +26,9 @@ int run_lines(char *const argv[], void (*each)(const char *line, void *data), vo
 struct settings {
     char saves[PATH];    /* where saves live                              */
     char pieces[PATH];   /* where the pieces live, one folder each (/pieces) */
+    char rooms[PATH];    /* Mantle of Lies: the rules (/etc/mask/rooms.conf) */
+    char data[PATH];     /* each piece's own folder to write in (/data/NAME) */
+    char shared[PATH];   /* the one shared folder (/shared)               */
     char from[PATH];     /* what a new save copies when no --from is given */
     char keep[LINE];     /* the save that's never deleted (the mainframe) */
     char direct[LINE];   /* the command that makes a save boot next       */
@@ -95,6 +98,20 @@ int cmd_changes(int argc, char **argv);  /* map/changes.c     */
 int cmd_map(int argc, char **argv);      /* map/map.c         */
 int cmd_pieces(int argc, char **argv);   /* map/map.c         */
 int cmd_breaks(int argc, char **argv);   /* map/pieces.c      */
+int cmd_strays(int argc, char **argv);   /* map/strays.c      */
+
+/* ---- ../mantle-of-lies/src/rooms.c: rooms.conf, the rules of each piece's room ---- */
+struct room {
+    char type[32];       /* program, service, admin, data, driver, boot, build-only, unknown */
+    int room, network, usb, shared, readonly;   /* the switches: 1 = yes */
+    int set;             /* which switches a line named (inside rooms.c) */
+};
+int  rooms_load(const char *root);               /* ROOT + S.rooms; missing: all unknown */
+void room_of(const char *piece, struct room *r);
+int  rooms_types(char names[][32], int max);     /* the types, in rooms.conf's order */
+const char *rooms_shared(void);                  /* the folders inside /shared */
+const char *rooms_running(void);                 /* places made while running: never strays */
+const char *rooms_log(void);                     /* where refusals are written */
 int inside(const char *root, const char *path, char *guest);   /* map/inside.c */
 
 #endif

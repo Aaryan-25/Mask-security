@@ -15,6 +15,9 @@ static void defaults(void)
 {
     snprintf(S.saves,   sizeof S.saves,   "/saves");
     snprintf(S.pieces,  sizeof S.pieces,  "/pieces");
+    snprintf(S.rooms,   sizeof S.rooms,   "/etc/mask/rooms.conf");
+    snprintf(S.data,    sizeof S.data,    "/data");
+    snprintf(S.shared,  sizeof S.shared,  "/shared");
     snprintf(S.from,    sizeof S.from,    "/");
     snprintf(S.keep,    sizeof S.keep,    "mainframe");
     snprintf(S.direct,  sizeof S.direct,  "btrfs subvolume set-default {path}");
@@ -44,6 +47,9 @@ static void apply(const char *key, const char *value, int line)
     struct { const char *key; char *to; size_t size; } table[] = {
         { "saves",   S.saves,   sizeof S.saves   },
         { "pieces",  S.pieces,  sizeof S.pieces  },
+        { "rooms",   S.rooms,   sizeof S.rooms   },
+        { "data",    S.data,    sizeof S.data    },
+        { "shared",  S.shared,  sizeof S.shared  },
         { "from",    S.from,    sizeof S.from    },
         { "keep",    S.keep,    sizeof S.keep    },
         { "direct",  S.direct,  sizeof S.direct  },

@@ -20,6 +20,7 @@ static int usage(void)
          "  mask changes SAVE [OTHER]                     every file made, changed, moved or deleted since SAVE\n"
          "  mask map [SAVE]                               every program in the system, biggest first\n"
          "  mask pieces [SAVE]                            every piece of the OS, and what it is now\n"
+         "  mask strays [SAVE]                            files no piece owns (off the map)\n"
          "  mask breaks NAME [SAVE]                       which pieces need NAME (what breaks if it's swapped)\n"
          "\n"
          "\n"
@@ -37,7 +38,7 @@ int main(int argc, char **argv)
         { "info",   cmd_info   }, { "set",    cmd_set    }, { "load", cmd_load },
         { "delete", cmd_delete }, { "where", cmd_where },
         { "source", cmd_source }, { "changes", cmd_changes }, 
-        { "map", cmd_map }, { "pieces", cmd_pieces }, { "breaks", cmd_breaks },
+        { "map", cmd_map }, { "pieces", cmd_pieces }, { "breaks", cmd_breaks }, { "strays", cmd_strays },
     };
 
     /* -n and -y can come before the command. */
