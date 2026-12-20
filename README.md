@@ -1,11 +1,30 @@
 # mask-security
 
-Mask: the map and the saves of your system ("Where is my eye?").
+Mask: the heart of the OS. It knows every piece, keeps the saves, and decides what each program may touch.
+Three parts:
 
-```
-where-is-my-eye/   Mask as it is used now: the map (where, source, changes, map) and saves
-planned/           kept for later, not built: rooms (QEMU), Mask's Lantern page, Guix settings, the laptop check
-```
-
+## 1. Where is my eye? (built: `where-is-my-eye/`)
+The map and the saves. Every file belongs to a piece (`/pieces/NAME-VERSION/`, with a note); `mask where`,
+`mask map`, `mask breaks`, `mask source`; saves (`mask save`, `load`, `list`, `changes` …).
 Build: `make` (here, or in where-is-my-eye/). Test: `make test`. Details: `where-is-my-eye/README.md`.
-Tasks and reports moved to Carapace Scavenger (github.com/Aaryan-25/Carapace-Scavenger).
+
+## 2. Mantle of Lies (planned)
+Rooms: every program in a room, with only what it may touch. One rules file (`rooms.conf`): types and their
+defaults, each piece's exceptions, one shared folder, refusals logged and shown in Lantern.
+QEMU rooms for heavy cases are kept in `planned/room/`.
+
+## 3. Simple Trick (Mask's links to the outside, and diagnostics)
+Each lives in its own place:
+
+| What | Where |
+|---|---|
+| Carapace Scavenger: tasks from Claude (only after your y), reports, carapace-update | github.com/Aaryan-25/Carapace-Scavenger |
+| Needle's map extension: the map panel and the coloured folder tree | github.com/Aaryan-25/needle-terminal, `extensions/map/` |
+| Mask's page for Lantern: the SAVES tab and F5/F9 keys | here, `planned/lantern/mask.conf` |
+| Diagnostics | to be defined |
+
+## Folders here
+```
+where-is-my-eye/   Mask as built and used now
+planned/           kept for later, not built: QEMU rooms, the Lantern page, Guix settings, the laptop check
+```
