@@ -54,35 +54,52 @@ static void allow(const char *path, unsigned long long access, const char *why)
     close(rule.parent_fd);
 }
 
-/* The kernel's notes about this room's refusals (audit records in /dev/kmsg), into the refusal log. */
-static void log_refusals(const char *name, pid_t pid)
+/* The kernel's notes about this room's refusals (audit records in /dev/kmsg), into the refusal log.
+   Two passes: first find this room's number (the record naming its pid), then copy its refusals,
+   which the kernel may write before that record. */
+static int kmsg_pass(const char *want, char *domain, int size, const char *name, const char *when, FILE **out)
 {
-    char rec[8192], domain[64] = "", want[96], when[32], *p;
-    time_t now = time(NULL);
-    FILE *out = NULL;
+    char rec[8192], *p;
     ssize_t len;
     int fd = open("/dev/kmsg", O_RDONLY | O_NONBLOCK), n = 0;
 
     if (fd < 0)
-        return;
-    usleep(400000);                                   /* the kernel writes its notes a moment later */
-    snprintf(want, sizeof want, " pid=%d ", (int)pid);
-    strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", localtime(&now));
+        return 0;
     while ((len = read(fd, rec, sizeof rec - 1)) > 0 || (len < 0 && errno == EPIPE)) {
         if (len <= 0) continue;
         rec[len] = '\0';
-        if (strstr(rec, "type=1424") && strstr(rec, want) && (p = strstr(rec, "domain=")))
-            sscanf(p + 7, "%63s", domain);                          /* this room's number */
-        else if (domain[0] && strstr(rec, "type=1423") && (p = strstr(rec, "domain=")) &&
-                 !strncmp(p + 7, domain, strlen(domain)) && (p = strstr(rec, "blockers="))) {
-            if (!out && !(out = fopen(rooms_log(), "a")))
+        if (!domain[0]) {                                /* pass 1: this room's number */
+            if (strstr(rec, "type=1424") && strstr(rec, want) && (p = strstr(rec, "domain=")))
+                sscanf(p + 7, "%63s", domain);
+        } else if (strstr(rec, "type=1423") && (p = strstr(rec, "domain=")) &&
+                   !strncmp(p + 7, domain, strlen(domain)) && p[7 + strlen(domain)] == ' ' &&
+                   (p = strstr(rec, "blockers="))) {    /* pass 2: its refusals */
+            if (!*out && !(*out = fopen(rooms_log(), "a")))
                 break;
             p[strcspn(p, "\n")] = '\0';
-            fprintf(out, "%s %s refused: %s\n", when, name, p + 9);
+            fprintf(*out, "%s %s refused: %s\n", when, name, p + 9);
             n++;
         }
     }
     close(fd);
+    (void)size;
+    return n;
+}
+
+static void log_refusals(const char *name, pid_t pid)
+{
+    char domain[64] = "", want[96], when[32];
+    time_t now = time(NULL);
+    FILE *out = NULL;
+    int n;
+
+    usleep(400000);                                   /* the kernel writes its notes a moment later */
+    snprintf(want, sizeof want, " pid=%d ", (int)pid);
+    strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", localtime(&now));
+    kmsg_pass(want, domain, sizeof domain, name, when, &out);
+    if (!domain[0])
+        return;                                       /* nothing refused */
+    n = kmsg_pass(want, domain, sizeof domain, name, when, &out);
     if (out) fclose(out);
     if (n) warn("%s was refused %d time(s): see %s", name, n, rooms_log());
 }
