@@ -20,7 +20,7 @@ Each lives in its own place:
 
 | What | Where |
 |---|---|
-| Carapace Scavenger: tasks from Claude (only after your y), reports, carapace-update | github.com/Aaryan-25/Carapace-Scavenger |
+| Carapace Scavenger: tasks from Claude (only after your y), reports, carapace-update | here: `simple-trick/carapace/` (part of Mask since 21 Dec 2026; `make` builds it with mask) |
 | Needle's map extension: the map panel and the coloured folder tree | github.com/Aaryan-25/needle-terminal, `extensions/map/` |
 | Mask's page for Lantern: the SAVES tab and F5/F9 keys | here, `planned/lantern/mask.conf` |
 | Get pieces (built: `simple-trick/mask-get`, as `mask get NAME`), two ways: **download from GitHub** (built there, the finished folder put in place, with the pieces it needs) or **build on the system** (`mask get NAME --here`: the same recipe, with the compiler piece, `mask get gcc`). Either way the piece gets its folder and its note, which says where it was built (`built-on:`). Pieces with meson/cmake parts (Lantern, Needle, Mesa, QEMU) are still built on GitHub only | golem repo, `scratch/` |
@@ -33,6 +33,7 @@ Each lives in its own place:
 ```
 where-is-my-eye/   Mask as built and used now
 mantle-of-lies/    the rooms: rooms.conf, mask run, mask rooms, mask refused (built into mask)
-simple-trick/      mask get (mask-get): get a piece built on GitHub
+simple-trick/      mask get (mask-get): get a piece built on GitHub; mask hardware (mask-hardware);
+                   carapace/: Carapace (tasks from Claude, reports, carapace-update)
 planned/           kept for later, not built: the Lantern page, Guix settings, the laptop check
 ```

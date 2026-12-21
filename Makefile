@@ -5,6 +5,9 @@
 all:
 	$(MAKE) -C where-is-my-eye
 	cp where-is-my-eye/mask mask
+	$(MAKE) -C simple-trick/carapace
+# install, test and clean go to both programs: mask itself, then Carapace (Simple Trick)
 install test clean:
 	$(MAKE) -C where-is-my-eye $@
+	$(MAKE) -C simple-trick/carapace $@
 .PHONY: all install test clean
