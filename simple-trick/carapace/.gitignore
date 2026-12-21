@@ -1,0 +1,3 @@
+# .gitignore: files git should NOT keep. "carapace" is the program that  make  builds,
+# so it's made fresh on each computer instead of being stored in the repo.
+carapace

@@ -1,0 +1,71 @@
+#!/bin/sh
+# carapace-update: get the newest Golem.
+#   1. asks GitHub for the newest "scratch" release of Aaryan-25/golem
+#   2. downloads its ISO and checks the checksum GitHub gives for it (a mismatch is thrown away)
+#   3. keeps it only after your y, in /root/golem-updates (or $GOLEM_KEEP)
+# Then you write it to your USB stick. Nothing on this computer changes on its own.
+# Tests point GOLEM_RELEASE at a pretend release.
+#
+# How it fits: this is a separate shell script, not part of the C program. It does not use the token or
+# the reports repo; it only reads Golem's PUBLIC release list. tests/test.sh tests it with GOLEM_RELEASE
+# and GOLEM_KEEP pointing at files on this computer.
+#
+# set -e: stop at the first command that fails.  set -u: stop if a variable is used before being set.
+set -eu
+# LIST: where to ask (default: GitHub's list of Golem releases, newest first, 30 at most).
+# KEEP: where to keep the ISO you said yes to.
+# WORK: a fresh temporary folder; "trap ... EXIT" deletes it when the script ends for any reason,
+#       so a thrown-away or refused download never stays on the disk.
+LIST=${GOLEM_RELEASE:-https://api.github.com/repos/Aaryan-25/golem/releases?per_page=30}
+KEEP=${GOLEM_KEEP:-/root/golem-updates}
+WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
+
+# Step 1: download the release list. -f = treat a web error as a failure, -sS = quiet but show errors,
+# -L = follow redirects. If it fails, say so and stop.
+echo "Asking GitHub for the newest Golem ..."
+curl -fsSL "$LIST" -o "$WORK/list.json" || { echo "carapace-update: couldn't reach GitHub (no internet?)"; exit 1; }
+
+# How the search works (no JSON tool needed):
+#   tr turns every , { and } into a new line, so each "key":"value" ends up on its own line.
+#   awk then splits each line at the " marks, so $2 is the key and $4 is the value.
+#   Rule 1: the first tag_name starting with "scratch-" is remembered (later tags are ignored, !tag).
+#   Rule 2: after that, an asset whose name ends in .iso switches on "iso".
+#   Rule 3: then its "digest" (the sha256 checksum GitHub worked out) is remembered.
+#   Rule 4: then its download address: print  TAG CHECKSUM ADDRESS  and stop.
+# This depends on GitHub listing these keys in this order; if GitHub changed the order it would break.
+# The first scratch release, and its ISO's checksum and address.
+tr ',{}' '\n\n\n' < "$WORK/list.json" | awk -F'"' '
+    $2 == "tag_name" && $4 ~ /^scratch-/          { tag = $4; iso = 0; sum = ""; next }   # a new release: forget the last one
+    tag && $2 == "name" && $4 ~ /\.iso$/         { iso = 1 }
+    tag && iso && $2 == "digest"                 { sum = $4 }
+    tag && iso && $2 == "browser_download_url"   { print tag, sum, $4; exit }
+' > "$WORK/newest"
+# Read the three words awk printed. If awk printed nothing, there's no scratch release with an ISO: stop.
+# SUM loses its "sha256:" front. NOW is the version on this computer (/etc/golem/version), or "unknown".
+read -r TAG SUM URL < "$WORK/newest" || { echo "carapace-update: no Golem release found"; exit 1; }
+SUM=${SUM#sha256:}
+NOW=$(cat /etc/golem/version 2>/dev/null || echo "unknown")
+
+echo "This system: $NOW"
+echo "Newest:      $TAG"
+# If this computer already runs the newest tag, there's nothing to do.
+if [ "$NOW" = "$TAG" ]; then echo "You already have the newest."; exit 0; fi
+
+# Step 2: download the ISO, take its sha256 fingerprint, and compare with GitHub's checksum.
+# If they differ (a broken or changed download), stop; the trap deletes it.
+echo "Downloading $TAG ..."
+curl -fsSL "$URL" -o "$WORK/golem.iso"
+GOT=$(sha256sum "$WORK/golem.iso" | cut -d' ' -f1)
+if [ "$GOT" != "$SUM" ]; then echo "carapace-update: the checksum doesn't match: thrown away"; exit 1; fi
+echo "Checksum matches ($(du -h "$WORK/golem.iso" | cut -f1))."
+
+# Step 3: ask. Only exactly "y" keeps it. If there's no input at all, answer is empty = no.
+# Then move it from the temporary folder into KEEP with the tag in its name, and say how to use it.
+# Nothing is written to a USB stick or installed: you do that yourself.
+printf 'Keep it? Type y and press Enter (anything else = no): '
+read -r answer || answer=
+[ "$answer" = y ] || { echo "Not kept."; exit 0; }
+mkdir -p "$KEEP"
+mv "$WORK/golem.iso" "$KEEP/golem-$TAG.iso"
+echo "kept: $KEEP/golem-$TAG.iso"
+echo "To use it: write it to your USB stick (dd if=$KEEP/golem-$TAG.iso of=/dev/YOUR-STICK bs=4M) and start from it."
